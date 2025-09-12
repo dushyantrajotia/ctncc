@@ -25,6 +25,8 @@
       <select id="cameraSelect" style="padding:8px; margin-right:10px;"></select>
       <button id="startBtn" class="btn">Start Scanner</button>
       <button id="stopBtn" class="btn" style="margin-left:10px; background:#e53935">Stop</button>
+      <!-- New button for manual permission request -->
+      <button id="requestPermissionBtn" class="btn" style="margin-left:10px; background:#0277bd">Request Permission</button>
     </div>
 
     <div id="reader">Scanner will appear here</div>
@@ -43,6 +45,7 @@
     const cameraSelect = document.getElementById('cameraSelect');
     const startBtn = document.getElementById('startBtn');
     const stopBtn = document.getElementById('stopBtn');
+    const requestPermissionBtn = document.getElementById('requestPermissionBtn');
     let html5QrCode = null;
     let currentCameraId = null;
 
@@ -122,6 +125,18 @@
       }
     }
 
+    async function requestCameraPermission() {
+      try {
+        setStatus('Requesting camera permission...');
+        await navigator.mediaDevices.getUserMedia({ video: true });
+        setStatus('✅ Camera permission granted.');
+        await populateCameraList();
+      } catch (err) {
+        setStatus('❌ Camera permission denied or error: ' + err.message);
+        log('getUserMedia error', err);
+      }
+    }
+
     function qrSuccessCallback(decodedText) {
       setStatus('Scanned: ' + decodedText);
       log('scanned payload', decodedText);
@@ -162,14 +177,12 @@
     // Button actions
     startBtn.addEventListener('click', startScanner);
     stopBtn.addEventListener('click', stopScanner);
+    requestPermissionBtn.addEventListener('click', requestCameraPermission);
     cameraSelect.addEventListener('change', () => { currentCameraId = cameraSelect.value; });
 
     // Auto init
     if (window.isSecureContext) {
-      populateCameraList().then(() => {
-        // try auto start
-        startScanner();
-      });
+      populateCameraList();
     } else {
       setStatus('⚠️ Camera requires HTTPS or localhost.');
     }
