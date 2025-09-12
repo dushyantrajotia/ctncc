@@ -1,176 +1,250 @@
+// server.js - final single-file backend
 const express = require("express");
 const fs = require("fs");
 const path = require("path");
 const bodyParser = require("body-parser");
 const cookieParser = require("cookie-parser");
 const XLSX = require("xlsx");
+const QRCode = require("qrcode");
+const bcrypt = require("bcryptjs");
 
 const app = express();
-const port = 3000;
-
-const deletionScheduled = {};
+const PORT = process.env.PORT || 3000;
 
 app.use(bodyParser.urlencoded({ extended: true }));
+app.use(bodyParser.json());
 app.use(cookieParser());
 app.use(express.static(path.join(__dirname, "public")));
 
-// Student login & attendance
-app.post("/login", (req, res) => {
-  const { regNo, name, course, semester, school_name } = req.body;
-  const now = Date.now();
+// paths
+const USERS_PATH = path.join(__dirname, "users.json"); // your existing users.json
+const ATT_PATH = path.join(__dirname, "attendance.xlsx");
 
-  const lastAttendance = req.cookies.lastAttendance;
-  if (lastAttendance && now - Number.parseInt(lastAttendance) < 3600000) {
-    return res.send(`<h1>Attendance Already Recorded</h1>`);
+// defaults
+const ADMIN_USER = "admin";
+const ADMIN_PASS = "ncc123";
+const MARK_SYMBOL = "P"; // per your choice
+
+// ensure attendance master file with headers exists
+function ensureAttendanceFile() {
+  if (!fs.existsSync(ATT_PATH)) {
+    const headers = ["Reg No", "Name", "Course", "Semester", "Year in NCC", "School"];
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([headers]);
+    XLSX.utils.book_append_sheet(wb, ws, "Attendance");
+    XLSX.writeFile(wb, ATT_PATH);
+    console.log("Created attendance.xlsx with headers");
   }
+}
+ensureAttendanceFile();
 
-  res.cookie("lastAttendance", now.toString(), { maxAge: 3600000, httpOnly: true });
-
-  const studentsFilePath = path.join(__dirname, "students.json");
-  let students = [];
-  if (fs.existsSync(studentsFilePath)) {
-    try {
-      const data = fs.readFileSync(studentsFilePath, "utf-8");
-      students = JSON.parse(data);
-    } catch (error) {
-      console.error("Error reading students.json:", error);
-    }
+// helper: read users
+function readUsers() {
+  if (!fs.existsSync(USERS_PATH)) return {};
+  try {
+    return JSON.parse(fs.readFileSync(USERS_PATH, "utf8"));
+  } catch (e) {
+    console.error("Failed to parse users.json:", e);
+    return {};
   }
+}
 
-  if (!students.find((student) => student.regNo === regNo)) {
-    students.push({ name, regNo, course, semester, school_name });
-    fs.writeFileSync(studentsFilePath, JSON.stringify(students, null, 2));
-  }
+// helper: load attendance as 2D array (AOA)
+function loadAttendanceAoA() {
+  ensureAttendanceFile();
+  const wb = XLSX.readFile(ATT_PATH);
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const data = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+  return { wb, ws, data };
+}
 
-  const today = new Date();
-  const dateString = today.toISOString().split("T")[0];
-  const timeString = today.toTimeString().split(" ")[0];
+// helper: save AOA back to excel
+function saveAttendanceAoA(wb, data) {
+  const newWs = XLSX.utils.aoa_to_sheet(data);
+  wb.Sheets[wb.SheetNames[0]] = newWs;
+  XLSX.writeFile(wb, ATT_PATH);
+}
 
-  // Save attendance to Excel
-  const excelFilename = `${dateString}.xlsx`;
-  const excelFilePath = path.join(__dirname, excelFilename);
+// Route: default -> cadet login page
+app.get("/", (req, res) => {
+  res.sendFile(path.join(__dirname, "public", "cadet.html"));
+});
 
-  let workbook, worksheet;
-  if (fs.existsSync(excelFilePath)) {
-    workbook = XLSX.readFile(excelFilePath);
-    worksheet = workbook.Sheets["Attendance"];
-  } else {
-    workbook = XLSX.utils.book_new();
-    worksheet = XLSX.utils.json_to_sheet([]);
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Attendance");
-  }
+// Route: cadet login -> show permanent QR (regNo/password via users.json)
+app.post("/cadet-login", async (req, res) => {
+  const { regNo, password } = req.body;
+  if (!regNo || !password) return res.send(`<h1>Missing credentials</h1><a href="/">Back</a>`);
 
-  const newEntry = {
-    Name: name,
-    "Registration Number": regNo,
-    Course: course,
-    Semester: semester,
-    "School Name": school_name,
-    Date: dateString,
-    Time: timeString
-  };
+  const users = readUsers();
+  const cadet = users[regNo];
+  if (!cadet) return res.send(`<h1>Invalid Reg No</h1><a href="/">Back</a>`);
 
-  const existingData = XLSX.utils.sheet_to_json(worksheet);
-  existingData.push(newEntry);
+  // compare passwordHash (bcryptjs)
+  const ok = await bcrypt.compare(password, cadet.passwordHash);
+  if (!ok) return res.send(`<h1>Invalid Password</h1><a href="/">Back</a>`);
 
-  const newWorksheet = XLSX.utils.json_to_sheet(existingData);
-  workbook.Sheets["Attendance"] = newWorksheet;
+  // generate QR data (stable/permanent)
+  const qrPayload = JSON.stringify({ regNo: cadet.regNo, name: cadet.name });
+  const qrDataUrl = await QRCode.toDataURL(qrPayload);
 
-  XLSX.writeFile(workbook, excelFilePath);
-
-  // Delete file after 2 hours
-  if (!deletionScheduled[dateString]) {
-    deletionScheduled[dateString] = true;
-    setTimeout(() => {
-      if (fs.existsSync(excelFilePath)) {
-        fs.unlink(excelFilePath, (err) => {
-          if (err) {
-            console.error(`Error deleting ${excelFilename}:`, err);
-          } else {
-            console.log(`${excelFilename} has been deleted after 2 hours.`);
-          }
-        });
-      }
-    }, 2 * 60 * 60 * 1000);
-  }
-
-  // Thank You page
-  res.send(`
-    <!DOCTYPE html>
-    <html lang="en">
-    <head>
-      <meta charset="UTF-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>Attendance Marked</title>
-      <link rel="stylesheet" href="style.css">
-    </head>
-    <body>
-      <div class="thankyou-card">
-        <h1>Thank You, ${name} 🎉</h1>
-        <p>Your attendance has been marked successfully!</p>
-        <a href="/" class="btn">⬅ Back to Student Login</a>
+  // show page with QR
+  return res.send(`
+    <!doctype html><html><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <link rel="stylesheet" href="/style.css">
+    <title>Cadet QR</title></head><body>
+      <div class="container">
+        <h1>Welcome, ${cadet.name}</h1>
+        <p><strong>Reg No:</strong> ${cadet.regNo}</p>
+        <p><strong>Course:</strong> ${cadet.course || ""} &nbsp; <strong>Semester:</strong> ${cadet.semester || ""}</p>
+        <p><strong>Year in NCC:</strong> ${cadet.yearInNcc || ""} &nbsp; <strong>School:</strong> ${cadet.school || ""}</p>
+        <h2>Your Permanent QR Code</h2>
+        <img src="${qrDataUrl}" alt="QR" style="max-width:260px;">
+        <p>Show this QR to the admin scanner to mark attendance.</p>
+        <a class="btn" href="/">⬅ Logout</a>
       </div>
-    </body>
-    </html>
+    </body></html>
   `);
 });
 
-// Admin login
+// Route: admin login -> set admin cookie and redirect to dashboard
 app.post("/admin-login", (req, res) => {
   const { username, password } = req.body;
+  if (username === ADMIN_USER && password === ADMIN_PASS) {
+    // set admin cookie for 3 hours
+    res.cookie("admin", "1", { httpOnly: true, maxAge: 3 * 60 * 60 * 1000 });
+    return res.redirect("/admin/dashboard");
+  }
+  return res.send(`<h1>Invalid admin credentials</h1><a href="/admin.html">Back</a>`);
+});
 
-  if ((username === "Admin" || username === "Senior") && password === "ncc2025") {
-    const today = new Date();
-    const dateString = today.toISOString().split("T")[0];
-    const excelFilename = `${dateString}.xlsx`;
-    const excelFilePath = path.join(__dirname, excelFilename);
+// Route: admin dashboard (protected)
+app.get("/admin/dashboard", (req, res) => {
+  if (!req.cookies || !req.cookies.admin) {
+    return res.redirect("/admin.html");
+  }
 
-    if (fs.existsSync(excelFilePath)) {
-      const workbook = XLSX.readFile(excelFilePath);
-      const worksheet = workbook.Sheets["Attendance"];
-      const data = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+  const { wb, data } = (function(){ // inline load
+    ensureAttendanceFile();
+    const w = XLSX.readFile(ATT_PATH);
+    const ws = w.Sheets[w.SheetNames[0]];
+    const d = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+    return { wb: w, data: d };
+  })();
 
-      let tableHTML = "<table><thead><tr>";
-      data[0].forEach((header) => {
-        tableHTML += `<th>${header}</th>`;
-      });
-      tableHTML += "</tr></thead><tbody>";
-      for (let i = 1; i < data.length; i++) {
-        tableHTML += "<tr>";
-        data[i].forEach((cell) => {
-          tableHTML += `<td>${cell}</td>`;
-        });
-        tableHTML += "</tr>";
+  let tableHTML = "<p>No attendance data yet.</p>";
+  if (Array.isArray(data) && data.length > 0) {
+    tableHTML = "<table><thead><tr>";
+    data[0].forEach(h => tableHTML += `<th>${h}</th>`);
+    tableHTML += "</tr></thead><tbody>";
+    for (let r = 1; r < data.length; r++) {
+      tableHTML += "<tr>";
+      for (let c = 0; c < data[0].length; c++) {
+        tableHTML += `<td>${data[r][c] || ""}</td>`;
       }
-      tableHTML += "</tbody></table>";
-
-      res.send(`
-        <h1>Today's Attendance Records</h1>
-        <a href="/download" class="download-btn">Download Excel</a>
-        ${tableHTML}
-      `);
-    } else {
-      res.send("<h1>No attendance records for today.</h1>");
+      tableHTML += "</tr>";
     }
-  } else {
-    res.send("<h1>Invalid Credentials</h1>");
+    tableHTML += "</tbody></table>";
   }
+
+  res.send(`
+    <!doctype html><html><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <link rel="stylesheet" href="/style.css">
+    <title>Admin Dashboard</title></head><body>
+      <div class="container">
+        <h1>Admin Dashboard</h1>
+        <div style="text-align:center; margin-bottom:12px;">
+          <a class="btn" href="/scan.html">📷 Open Scanner</a>
+          <a class="btn" href="/download" style="margin-left:10px">⬇ Download Excel</a>
+          <a class="btn" href="/admin-logout" style="margin-left:10px; background:#e53935">Logout</a>
+        </div>
+        ${tableHTML}
+      </div>
+    </body></html>
+  `);
 });
 
-// Download route
+// Admin logout
+app.get("/admin-logout", (req, res) => {
+  res.clearCookie("admin");
+  res.redirect("/admin.html");
+});
+
+// Protected download (admin only)
 app.get("/download", (req, res) => {
-  const today = new Date();
-  const dateString = today.toISOString().split("T")[0];
-  const excelFilename = `${dateString}.xlsx`;
-  const excelFilePath = path.join(__dirname, excelFilename);
-
-  if (fs.existsSync(excelFilePath)) {
-    res.download(excelFilePath, excelFilename);
-  } else {
-    res.send("<h1>No Attendance Data</h1>");
+  if (!req.cookies || !req.cookies.admin) {
+    return res.status(403).send("Not authorized");
   }
+  if (!fs.existsSync(ATT_PATH)) return res.send("<h1>No attendance file</h1>");
+  res.download(ATT_PATH, "attendance.xlsx");
 });
 
-app.listen(port, () => {
-  console.log(`✅ Server running at http://localhost:${port}`);
+// Mark attendance (protected: admin cookie required)
+// Expects JSON body: { regNo: "..." }
+app.post("/mark-attendance", (req, res) => {
+  if (!req.cookies || !req.cookies.admin) {
+    return res.status(403).json({ success: false, message: "Not authorized (admin login required)" });
+  }
+
+  const regNo = (req.body.regNo || "").toString().trim();
+  if (!regNo) return res.status(400).json({ success: false, message: "Missing regNo" });
+
+  // load attendance file AOA
+  const { wb, data } = (function(){
+    ensureAttendanceFile();
+    const w = XLSX.readFile(ATT_PATH);
+    const ws = w.Sheets[w.SheetNames[0]];
+    const d = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+    return { wb: w, data: d };
+  })();
+
+  // ensure header contains today's date
+  const today = new Date().toISOString().split("T")[0];
+  if (!data[0].includes(today)) {
+    data[0].push(today);
+    for (let r = 1; r < data.length; r++) data[r].push("");
+  }
+
+  // find regNo row (first column is Reg No)
+  let rowIndex = -1;
+  for (let r = 1; r < data.length; r++) {
+    if (String(data[r][0]).trim() === regNo) { rowIndex = r; break; }
+  }
+
+  // if not found, try to populate from users.json and append
+  if (rowIndex === -1) {
+    const users = readUsers();
+    const u = users[regNo];
+    const newRow = new Array(data[0].length).fill("");
+    newRow[0] = regNo;
+    if (u) {
+      // fill columns if headers present
+      const headerMap = data[0].reduce((m, h, i) => (m[h]=i,m), {});
+      if (headerMap["Name"] !== undefined) newRow[headerMap["Name"]] = u.name || "";
+      if (headerMap["Course"] !== undefined) newRow[headerMap["Course"]] = u.course || "";
+      if (headerMap["Semester"] !== undefined) newRow[headerMap["Semester"]] = u.semester || "";
+      if (headerMap["Year in NCC"] !== undefined) newRow[headerMap["Year in NCC"]] = u.yearInNcc || "";
+      if (headerMap["School"] !== undefined) newRow[headerMap["School"]] = u.school || "";
+    }
+    // mark present for today column
+    const tIdx = data[0].indexOf(today);
+    newRow[tIdx] = MARK_SYMBOL;
+    data.push(newRow);
+    rowIndex = data.length - 1;
+  } else {
+    // mark present
+    const tIdx = data[0].indexOf(today);
+    data[rowIndex][tIdx] = MARK_SYMBOL;
+  }
+
+  // save workbook
+  saveAttendanceAoA(wb, data);
+
+  return res.json({ success: true, message: `Marked ${regNo} for ${today}` });
+});
+
+// start server
+app.listen(PORT, () => {
+  console.log(`Server running at http://localhost:${PORT}`);
 });

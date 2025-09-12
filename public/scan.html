@@ -1,0 +1,82 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Scanner</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="https://unpkg.com/html5-qrcode@2.3.7/minified/html5-qrcode.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h1>Scan Cadet QR</h1>
+    <div id="reader" style="width:100%;max-width:480px;margin:0 auto;"></div>
+    <p id="status" style="text-align:center;margin-top:12px"></p>
+    <div style="text-align:center;margin-top:12px">
+      <a class="btn" href="/admin/dashboard">Back to Dashboard</a>
+    </div>
+  </div>
+
+  <script>
+    const status = document.getElementById('status');
+    function onScanSuccess(decodedText, decodedResult) {
+      // pause scanning briefly
+      html5QrCode.pause();
+      status.innerText = 'Scanned: ' + decodedText;
+
+      let regNo = null;
+      try {
+        const obj = JSON.parse(decodedText);
+        regNo = obj.regNo || obj.RegNo || obj.regno;
+      } catch (e) {
+        // if payload is plain regNo
+        regNo = decodedText;
+      }
+
+      if (!regNo) {
+        status.innerText = 'Invalid QR payload';
+        setTimeout(()=> html5QrCode.resume(), 1000);
+        return;
+      }
+
+      // send to server (include cookies)
+      fetch('/mark-attendance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ regNo }),
+        credentials: 'same-origin'
+      })
+      .then(r => r.json())
+      .then(j => {
+        if (j.success) {
+          status.innerText = j.message;
+        } else {
+          status.innerText = 'Error: ' + (j.message || j.error || 'unknown');
+        }
+        setTimeout(()=> html5QrCode.resume(), 700);
+      })
+      .catch(err => {
+        console.error(err);
+        status.innerText = 'Server error';
+        setTimeout(()=> html5QrCode.resume(), 1000);
+      });
+    }
+
+    const html5QrCode = new Html5Qrcode("reader");
+    Html5Qrcode.getCameras().then(cameras => {
+      const cameraId = cameras.length ? cameras[0].id : null;
+      html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: 250 },
+        onScanSuccess
+      ).catch(err => {
+        console.error("Camera start error", err);
+        status.innerText = 'Camera error: ' + err;
+      });
+    }).catch(err => {
+      console.error(err);
+      status.innerText = 'No camera found';
+    });
+  </script>
+</body>
+</html>

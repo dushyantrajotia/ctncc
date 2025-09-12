@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Cadet Login</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="container">
+    <h1>Cadet Login</h1>
+    <form action="/cadet-login" method="POST">
+      <label for="regNo">Registration No</label>
+      <input id="regNo" name="regNo" required>
+
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" required>
+
+      <button type="submit">View My QR</button>
+    </form>
+
+    <div class="divider"><span>or</span></div>
+    <div style="text-align:center">
+      <a class="btn" href="/admin.html">Login as Admin</a>
+    </div>
+  </div>
+</body>
+</html>
