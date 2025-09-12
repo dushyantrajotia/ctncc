@@ -17,65 +17,61 @@
     </div>
   </div>
 
+  <script src="https://unpkg.com/html5-qrcode/minified/html5-qrcode.min.js"></script>
   <script>
     const status = document.getElementById('status');
-    function onScanSuccess(decodedText, decodedResult) {
-      // pause scanning briefly
-      html5QrCode.pause();
-      status.innerText = 'Scanned: ' + decodedText;
+
+    function onScanSuccess(decodedText) {
+      status.innerText = "Scanned: " + decodedText;
 
       let regNo = null;
       try {
         const obj = JSON.parse(decodedText);
         regNo = obj.regNo || obj.RegNo || obj.regno;
-      } catch (e) {
-        // if payload is plain regNo
+      } catch {
         regNo = decodedText;
       }
 
       if (!regNo) {
         status.innerText = 'Invalid QR payload';
-        setTimeout(()=> html5QrCode.resume(), 1000);
         return;
       }
 
-      // send to server (include cookies)
       fetch('/mark-attendance', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ regNo }),
-        credentials: 'same-origin'
+        body: JSON.stringify({ regNo })
       })
       .then(r => r.json())
       .then(j => {
-        if (j.success) {
-          status.innerText = j.message;
-        } else {
-          status.innerText = 'Error: ' + (j.message || j.error || 'unknown');
-        }
-        setTimeout(()=> html5QrCode.resume(), 700);
+        status.innerText = j.success ? j.message : ("Error: " + j.error);
       })
       .catch(err => {
+        status.innerText = "Server error";
         console.error(err);
-        status.innerText = 'Server error';
-        setTimeout(()=> html5QrCode.resume(), 1000);
       });
     }
 
+    // Initialize scanner
     const html5QrCode = new Html5Qrcode("reader");
+
     Html5Qrcode.getCameras().then(cameras => {
-      const cameraId = cameras.length ? cameras[0].id : null;
-      html5QrCode.start(
-        { facingMode: "environment" },
-        { fps: 10, qrbox: 250 },
-        onScanSuccess
-      ).catch(err => {
-        console.error("Camera start error", err);
-        status.innerText = 'Camera error: ' + err;
-      });
+      if (cameras && cameras.length) {
+        const cameraId = cameras[0].id;
+        html5QrCode.start(
+          cameraId,
+          { fps: 10, qrbox: 250 },
+          onScanSuccess
+        ).catch(err => {
+          console.error("Start error", err);
+          status.innerText = "Camera start error";
+        });
+      } else {
+        status.innerText = "No camera found";
+      }
     }).catch(err => {
+      status.innerText = "Camera error: " + err;
       console.error(err);
-      status.innerText = 'No camera found';
     });
   </script>
 </body>
