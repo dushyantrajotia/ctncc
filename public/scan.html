@@ -3,10 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Scanner — Debug Friendly</title>
+  <title>📷 Scan Cadet QR</title>
   <link rel="stylesheet" href="/style.css">
-  <!-- Load library once (correct URL) -->
-  <script src="https://unpkg.com/html5-qrcode@2.3.7/minified/html5-qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
     .controls { text-align:center; margin:12px 0; }
     .small { font-size: 13px; color:#555; margin-top:6px; }
@@ -18,16 +17,17 @@
   <div class="container">
     <h1>📷 Scan Cadet QR</h1>
 
-    <p class="small">Make sure you have <strong>logged in as Admin</strong> (visit <a href="/admin.html">/admin.html</a>) in the same browser tab before scanning — marking requires the admin cookie.</p>
+    <p class="small">
+      Make sure you are <strong>logged in as Admin</strong> (open <a href="/admin.html">/admin.html</a>) in the same browser tab before scanning — otherwise attendance won’t be marked.
+    </p>
 
     <div class="controls">
-      <button id="requestPerm" class="btn">Request Camera Permission</button>
-      <select id="cameraSelect" style="padding:8px; margin-left:10px;"></select>
-      <button id="startBtn" class="btn" style="margin-left:10px">Start Scanner</button>
+      <select id="cameraSelect" style="padding:8px; margin-right:10px;"></select>
+      <button id="startBtn" class="btn">Start Scanner</button>
       <button id="stopBtn" class="btn" style="margin-left:10px; background:#e53935">Stop</button>
     </div>
 
-    <div id="reader">Scanner will show here</div>
+    <div id="reader">Scanner will appear here</div>
     <p id="status" style="text-align:center;margin-top:8px"></p>
 
     <div style="text-align:center; margin-top:12px;">
@@ -41,7 +41,6 @@
     const status = document.getElementById('status');
     const logEl = document.getElementById('log');
     const cameraSelect = document.getElementById('cameraSelect');
-    const requestPermBtn = document.getElementById('requestPerm');
     const startBtn = document.getElementById('startBtn');
     const stopBtn = document.getElementById('stopBtn');
     let html5QrCode = null;
@@ -58,21 +57,6 @@
       log(s);
     }
 
-    // Test getUserMedia quickly
-    async function requestCameraPermission() {
-      try {
-        setStatus('Requesting camera permission...');
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        // immediately stop tracks — we just wanted permission & device list
-        stream.getTracks().forEach(t => t.stop());
-        setStatus('Camera permission granted.');
-        await populateCameraList();
-      } catch (err) {
-        setStatus('Camera permission denied or error: ' + err.message);
-        log('getUserMedia error', err);
-      }
-    }
-
     async function populateCameraList() {
       try {
         const devices = await navigator.mediaDevices.enumerateDevices();
@@ -81,7 +65,6 @@
         if (cams.length === 0) {
           cameraSelect.innerHTML = '<option value="">No cameras found</option>';
           setStatus('No cameras found on this device');
-          log('enumerateDevices found none', devices);
           return;
         }
         cams.forEach((c, i) => {
@@ -93,8 +76,7 @@
         });
         cameraSelect.value = cams[0].deviceId;
         currentCameraId = cameraSelect.value;
-        setStatus('Cameras populated. Selected: ' + (cams[0].label || cams[0].deviceId));
-        log('cameras', cams);
+        setStatus('Cameras detected. Selected: ' + (cams[0].label || cams[0].deviceId));
       } catch (err) {
         setStatus('Error listing devices: ' + err.message);
         log('enumerateDevices error', err);
@@ -104,7 +86,6 @@
     async function startScanner() {
       if (typeof Html5Qrcode === 'undefined') {
         setStatus('Html5Qrcode library not loaded.');
-        log('Html5Qrcode undefined');
         return;
       }
       currentCameraId = cameraSelect.value || currentCameraId;
@@ -120,12 +101,11 @@
         await html5QrCode.start(
           currentCameraId,
           { fps: 10, qrbox: 250 },
-          qrSuccessCallback,
-          qrFailureCallback
+          qrSuccessCallback
         );
         setStatus('Scanner started. Point camera at QR.');
       } catch (err) {
-        setStatus('Failed to start scanner: ' + err);
+        setStatus('Failed to start scanner: ' + err.message);
         log('start error', err);
       }
     }
@@ -137,45 +117,40 @@
         await html5QrCode.clear();
         setStatus('Scanner stopped.');
       } catch (err) {
-        setStatus('Error stopping scanner: ' + err);
+        setStatus('Error stopping scanner: ' + err.message);
         log('stop error', err);
       }
     }
 
-    function qrFailureCallback(err) {
-      // frequent during scanning, ignore or log lightly
-      // console.debug('scan failure', err);
-    }
-
-    function qrSuccessCallback(decodedText, decodedResult) {
+    function qrSuccessCallback(decodedText) {
       setStatus('Scanned: ' + decodedText);
       log('scanned payload', decodedText);
-      // parse possible JSON payload
+
       let regNo = decodedText;
       try {
         const obj = JSON.parse(decodedText);
         regNo = obj.regNo || obj.RegNo || obj.regno || regNo;
       } catch (e) {}
+
       if (!regNo) {
         setStatus('Invalid QR payload');
         return;
       }
 
-      // send to server; include cookies so admin auth works
       fetch('/mark-attendance', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
         body: JSON.stringify({ regNo })
       })
-      .then(r => r.json().catch(()=>({success:false, message:'invalid json response', status:r.status})))
+      .then(r => r.json().catch(() => ({ success:false, message:'Invalid server response' })))
       .then(json => {
-        if (json && json.success) {
+        if (json.success) {
           setStatus('✅ ' + json.message);
-          log('mark-attendance success', json);
+          log('Attendance marked', json);
         } else {
-          setStatus('✖ Mark error: ' + (json.message || json.error || JSON.stringify(json)));
-          log('mark-attendance response', json);
+          setStatus('❌ Error: ' + (json.message || json.error));
+          log('Mark attendance failed', json);
         }
       })
       .catch(err => {
@@ -184,55 +159,20 @@
       });
     }
 
-    // wire buttons
-    requestPermBtn.addEventListener('click', requestCameraPermission);
-    startBtn.addEventListener('click', async () => {
-      await requestCameraPermission(); // ensure permissions & device labels
-      await populateCameraList();
-      startScanner();
-    });
+    // Button actions
+    startBtn.addEventListener('click', startScanner);
     stopBtn.addEventListener('click', stopScanner);
     cameraSelect.addEventListener('change', () => { currentCameraId = cameraSelect.value; });
 
-    // auto-run: if secure context, try to populate
+    // Auto init
     if (window.isSecureContext) {
-      // try quick populate but don't force permission prompt
-      navigator.mediaDevices.enumerateDevices().then(devs=>{
-        const cams = devs.filter(d=>d.kind==='videoinput');
-        if (cams && cams.length) {
-          cams.forEach((c,i)=>{
-            const opt = document.createElement('option');
-            opt.value = c.deviceId;
-            opt.text = c.label || ('Camera '+(i+1));
-            cameraSelect.appendChild(opt);
-          });
-          cameraSelect.value = cameraSelect.options[0]?.value || '';
-          currentCameraId = cameraSelect.value;
-          setStatus('Device ready. Click "Start Scanner" and allow camera access if prompted.');
-          log('initial cameras', cams);
-        } else {
-          setStatus('No cameras enumerated yet. Click "Request Camera Permission" to allow camera access.');
-        }
-      }).catch(err=>{
-        setStatus('enumerateDevices failed: ' + err.message);
-        log('enumerateDevices err', err);
+      populateCameraList().then(() => {
+        // try auto start
+        startScanner();
       });
     } else {
-      setStatus('Insecure context — camera requires HTTPS or localhost.');
+      setStatus('⚠️ Camera requires HTTPS or localhost.');
     }
-
-    // expose debug function for quick manual test in console:
-    window.testGetUserMedia = async function() {
-      try {
-        const s = await navigator.mediaDevices.getUserMedia({video:true});
-        console.log('got stream', s);
-        s.getTracks().forEach(t=>t.stop());
-        alert('Camera permission works');
-      } catch(e) {
-        console.error('getUserMedia failed', e);
-        alert('getUserMedia failed: ' + e.message);
-      }
-    };
   </script>
 </body>
 </html>
