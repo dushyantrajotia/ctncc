@@ -3,76 +3,236 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Scanner</title>
+  <title>Scanner — Debug Friendly</title>
   <link rel="stylesheet" href="/style.css">
-  <!-- Load library ONCE, correct URL -->
+  <!-- Load library once (correct URL) -->
   <script src="https://unpkg.com/html5-qrcode@2.3.7/minified/html5-qrcode.min.js"></script>
+  <style>
+    .controls { text-align:center; margin:12px 0; }
+    .small { font-size: 13px; color:#555; margin-top:6px; }
+    #log { margin-top:12px; background:#fafafa; border:1px solid #eee; padding:10px; max-height:220px; overflow:auto; font-family:monospace; font-size:13px; color:#111; }
+    #reader { width:100%; max-width:480px; height:320px; margin: 8px auto; background:#000; display:flex; align-items:center; justify-content:center; color:#fff; }
+  </style>
 </head>
 <body>
   <div class="container">
-    <h1>Scan Cadet QR</h1>
-    <div id="reader" style="width:100%;max-width:480px;margin:0 auto;"></div>
-    <p id="status" style="text-align:center;margin-top:12px"></p>
-    <div style="text-align:center;margin-top:12px">
+    <h1>📷 Scan Cadet QR</h1>
+
+    <p class="small">Make sure you have <strong>logged in as Admin</strong> (visit <a href="/admin.html">/admin.html</a>) in the same browser tab before scanning — marking requires the admin cookie.</p>
+
+    <div class="controls">
+      <button id="requestPerm" class="btn">Request Camera Permission</button>
+      <select id="cameraSelect" style="padding:8px; margin-left:10px;"></select>
+      <button id="startBtn" class="btn" style="margin-left:10px">Start Scanner</button>
+      <button id="stopBtn" class="btn" style="margin-left:10px; background:#e53935">Stop</button>
+    </div>
+
+    <div id="reader">Scanner will show here</div>
+    <p id="status" style="text-align:center;margin-top:8px"></p>
+
+    <div style="text-align:center; margin-top:12px;">
       <a class="btn" href="/admin/dashboard">Back to Dashboard</a>
     </div>
+
+    <div id="log"></div>
   </div>
 
   <script>
     const status = document.getElementById('status');
+    const logEl = document.getElementById('log');
+    const cameraSelect = document.getElementById('cameraSelect');
+    const requestPermBtn = document.getElementById('requestPerm');
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    let html5QrCode = null;
+    let currentCameraId = null;
 
-    function onScanSuccess(decodedText) {
-      status.innerText = "Scanned: " + decodedText;
+    function log(...args) {
+      console.log(...args);
+      const line = args.map(a => (typeof a === 'object' ? JSON.stringify(a) : String(a))).join(' ');
+      logEl.innerText = (new Date()).toLocaleTimeString() + '  ' + line + '\n' + logEl.innerText;
+    }
 
-      let regNo = null;
+    function setStatus(s) {
+      status.innerText = s;
+      log(s);
+    }
+
+    // Test getUserMedia quickly
+    async function requestCameraPermission() {
+      try {
+        setStatus('Requesting camera permission...');
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        // immediately stop tracks — we just wanted permission & device list
+        stream.getTracks().forEach(t => t.stop());
+        setStatus('Camera permission granted.');
+        await populateCameraList();
+      } catch (err) {
+        setStatus('Camera permission denied or error: ' + err.message);
+        log('getUserMedia error', err);
+      }
+    }
+
+    async function populateCameraList() {
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const cams = devices.filter(d => d.kind === 'videoinput');
+        cameraSelect.innerHTML = '';
+        if (cams.length === 0) {
+          cameraSelect.innerHTML = '<option value="">No cameras found</option>';
+          setStatus('No cameras found on this device');
+          log('enumerateDevices found none', devices);
+          return;
+        }
+        cams.forEach((c, i) => {
+          const label = c.label || ('Camera ' + (i+1));
+          const opt = document.createElement('option');
+          opt.value = c.deviceId;
+          opt.text = label;
+          cameraSelect.appendChild(opt);
+        });
+        cameraSelect.value = cams[0].deviceId;
+        currentCameraId = cameraSelect.value;
+        setStatus('Cameras populated. Selected: ' + (cams[0].label || cams[0].deviceId));
+        log('cameras', cams);
+      } catch (err) {
+        setStatus('Error listing devices: ' + err.message);
+        log('enumerateDevices error', err);
+      }
+    }
+
+    async function startScanner() {
+      if (typeof Html5Qrcode === 'undefined') {
+        setStatus('Html5Qrcode library not loaded.');
+        log('Html5Qrcode undefined');
+        return;
+      }
+      currentCameraId = cameraSelect.value || currentCameraId;
+      if (!currentCameraId) {
+        setStatus('No camera selected.');
+        return;
+      }
+      if (!html5QrCode) {
+        html5QrCode = new Html5Qrcode('reader', { verbose: false });
+      }
+      setStatus('Starting scanner with camera: ' + currentCameraId);
+      try {
+        await html5QrCode.start(
+          currentCameraId,
+          { fps: 10, qrbox: 250 },
+          qrSuccessCallback,
+          qrFailureCallback
+        );
+        setStatus('Scanner started. Point camera at QR.');
+      } catch (err) {
+        setStatus('Failed to start scanner: ' + err);
+        log('start error', err);
+      }
+    }
+
+    async function stopScanner() {
+      if (!html5QrCode) return;
+      try {
+        await html5QrCode.stop();
+        await html5QrCode.clear();
+        setStatus('Scanner stopped.');
+      } catch (err) {
+        setStatus('Error stopping scanner: ' + err);
+        log('stop error', err);
+      }
+    }
+
+    function qrFailureCallback(err) {
+      // frequent during scanning, ignore or log lightly
+      // console.debug('scan failure', err);
+    }
+
+    function qrSuccessCallback(decodedText, decodedResult) {
+      setStatus('Scanned: ' + decodedText);
+      log('scanned payload', decodedText);
+      // parse possible JSON payload
+      let regNo = decodedText;
       try {
         const obj = JSON.parse(decodedText);
-        regNo = obj.regNo || obj.RegNo || obj.regno;
-      } catch {
-        regNo = decodedText;
-      }
-
+        regNo = obj.regNo || obj.RegNo || obj.regno || regNo;
+      } catch (e) {}
       if (!regNo) {
-        status.innerText = 'Invalid QR payload';
+        setStatus('Invalid QR payload');
         return;
       }
 
+      // send to server; include cookies so admin auth works
       fetch('/mark-attendance', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
         body: JSON.stringify({ regNo })
       })
-      .then(r => r.json())
-      .then(j => {
-        status.innerText = j.success ? j.message : ("Error: " + j.error);
+      .then(r => r.json().catch(()=>({success:false, message:'invalid json response', status:r.status})))
+      .then(json => {
+        if (json && json.success) {
+          setStatus('✅ ' + json.message);
+          log('mark-attendance success', json);
+        } else {
+          setStatus('✖ Mark error: ' + (json.message || json.error || JSON.stringify(json)));
+          log('mark-attendance response', json);
+        }
       })
       .catch(err => {
-        status.innerText = "Server error";
-        console.error(err);
+        setStatus('Network/server error: ' + err.message);
+        log('fetch error', err);
       });
     }
 
-    // Initialize scanner
-    const html5QrCode = new Html5Qrcode("reader");
-
-    Html5Qrcode.getCameras().then(cameras => {
-      if (cameras && cameras.length) {
-        const cameraId = cameras[0].id;
-        html5QrCode.start(
-          cameraId,
-          { fps: 10, qrbox: 250 },
-          onScanSuccess
-        ).catch(err => {
-          console.error("Start error", err);
-          status.innerText = "Camera start error";
-        });
-      } else {
-        status.innerText = "No camera found";
-      }
-    }).catch(err => {
-      status.innerText = "Camera error: " + err;
-      console.error(err);
+    // wire buttons
+    requestPermBtn.addEventListener('click', requestCameraPermission);
+    startBtn.addEventListener('click', async () => {
+      await requestCameraPermission(); // ensure permissions & device labels
+      await populateCameraList();
+      startScanner();
     });
+    stopBtn.addEventListener('click', stopScanner);
+    cameraSelect.addEventListener('change', () => { currentCameraId = cameraSelect.value; });
+
+    // auto-run: if secure context, try to populate
+    if (window.isSecureContext) {
+      // try quick populate but don't force permission prompt
+      navigator.mediaDevices.enumerateDevices().then(devs=>{
+        const cams = devs.filter(d=>d.kind==='videoinput');
+        if (cams && cams.length) {
+          cams.forEach((c,i)=>{
+            const opt = document.createElement('option');
+            opt.value = c.deviceId;
+            opt.text = c.label || ('Camera '+(i+1));
+            cameraSelect.appendChild(opt);
+          });
+          cameraSelect.value = cameraSelect.options[0]?.value || '';
+          currentCameraId = cameraSelect.value;
+          setStatus('Device ready. Click "Start Scanner" and allow camera access if prompted.');
+          log('initial cameras', cams);
+        } else {
+          setStatus('No cameras enumerated yet. Click "Request Camera Permission" to allow camera access.');
+        }
+      }).catch(err=>{
+        setStatus('enumerateDevices failed: ' + err.message);
+        log('enumerateDevices err', err);
+      });
+    } else {
+      setStatus('Insecure context — camera requires HTTPS or localhost.');
+    }
+
+    // expose debug function for quick manual test in console:
+    window.testGetUserMedia = async function() {
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({video:true});
+        console.log('got stream', s);
+        s.getTracks().forEach(t=>t.stop());
+        alert('Camera permission works');
+      } catch(e) {
+        console.error('getUserMedia failed', e);
+        alert('getUserMedia failed: ' + e.message);
+      }
+    };
   </script>
 </body>
 </html>
