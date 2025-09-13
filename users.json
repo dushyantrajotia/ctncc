@@ -1205,6 +1205,33 @@
     "school": "School Of Pharmaceutical Sciences",
     "passwordHash": "$2b$10$Yq0oUjF0VSuEhURXbA7b/.jYo22yUkE6UPM35y/VM2PF.X5vg.3H6"
   },
+    "72411491": {
+    "regNo": "72411491",
+    "name": "Aryan Shukla",
+    "course": "B.TECH CSE (AI&DS)",
+    "semester": "3rd",
+    "yearInNcc": "2nd",
+    "school": "School of Engineering & Technology",
+    "passwordHash": "$2b$10$K/74nucgtG0VZFiWulRbm.jUj4AehtMtO1RJYSDMk84J47M7Ds.N6"
+  },
+    "72413681": {
+      "regNo": "72413681",
+      "name": "Jasmeen Kaur",
+      "course": "BBA(HR)",
+      "semester": "3rd",
+      "yearInNcc": "2nd",
+      "school": "School Of Management",
+      "passwordHash": "$2b$10$6Eq9f.BfuWWLWzFCUOC3xuZAVpuc3YrKXJiR2.swkqaoxcgXNpPIm"
+  },
+    "72519050": {
+      "regNo": "72519050",
+      "name": "Janapareddi Durgaprasad",
+      "course": "B.TECH CSE",
+      "semester": "1st",
+      "yearInNcc": "1st",
+      "school": "School of Engineering & Technology",
+      "passwordHash": "$2b$10$tdOyz88B33FzMapR5FRplOyLz0q3kf8mkH2iVXHz0nCKgeH8mUXUO"
+  },
   "001": {
     "regNo": "001",
     "name": "Bhupinder Singh",
