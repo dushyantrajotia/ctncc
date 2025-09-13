@@ -1232,6 +1232,15 @@
       "school": "School of Engineering & Technology",
       "passwordHash": "$2b$10$tdOyz88B33FzMapR5FRplOyLz0q3kf8mkH2iVXHz0nCKgeH8mUXUO"
   },
+    "72510341": {
+      "regNo": "72510341",
+      "name": "Mritunjay",
+      "course": "BA.LLB",
+      "semester": "1st",
+      "yearInNcc": "2nd",
+      "school": "School of Law",
+      "passwordHash": "$2b$10$JEU.O3fOXQf0vSDkOY8vmutUjCoUYkYbGREVT1dCe.gvG1W/VAB7y"
+  },
   "001": {
     "regNo": "001",
     "name": "Bhupinder Singh",
