@@ -19,7 +19,7 @@ app.use(express.static(path.join(__dirname, "public")));
 
 const USERS_PATH = path.join(__dirname, "users.json");
 const ADMIN_USER = "admin";
-const ADMIN_PASS = "ncc123";
+const ADMIN_PASS = "ncc@1948";
 const MARK_SYMBOL = "P";
 
 // read users.json
