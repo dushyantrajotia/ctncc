@@ -7,7 +7,7 @@ const cookieParser = require("cookie-parser");
 const QRCode = require("qrcode");
 const bcrypt = require("bcryptjs");
 const XLSX = require("xlsx");
-const { readSheet, writeSheet } = require("./gsheet");
+const { readCadets, readAttendance, writeAttendance } = require("./gsheet");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -17,29 +17,21 @@ app.use(bodyParser.json());
 app.use(cookieParser());
 app.use(express.static(path.join(__dirname, "public")));
 
-const USERS_PATH = path.join(__dirname, "users.json");
 const ADMIN_USER = "admin";
 const ADMIN_PASS = "ncc@1948";
 const MARK_SYMBOL = "P";
 
-// read users.json
-function readUsers() {
-  if (!fs.existsSync(USERS_PATH)) return {};
-  return JSON.parse(fs.readFileSync(USERS_PATH, "utf8"));
-}
-
 // 🟢 Mark attendance into Google Sheet
 async function markAttendance(regNo) {
-  const users = readUsers();
-  const u = users[regNo];
+  const cadets = await readCadets();
+  const u = cadets[regNo];
   const today = new Date().toISOString().split("T")[0];
 
-  let data = await readSheet();
+  let data = await readAttendance();
   if (data.length === 0) {
     data = [["Reg No", "Name", "Course", "Semester", "Year in NCC", "School"]];
   }
 
-  // Ensure today’s column exists
   if (!data[0].includes(today)) {
     data[0].push(today);
     for (let r = 1; r < data.length; r++) {
@@ -47,20 +39,18 @@ async function markAttendance(regNo) {
     }
   }
 
-  // Find row for regNo
   let rowIndex = data.findIndex((row, i) => i > 0 && row[0] === regNo);
 
   if (rowIndex === -1) {
-    // Add new row
     const newRow = new Array(data[0].length).fill("");
     newRow[0] = regNo;
     if (u) {
       const headerMap = data[0].reduce((m, h, i) => (m[h] = i, m), {});
-      if (headerMap["Name"] !== undefined) newRow[headerMap["Name"]] = u.name || "";
-      if (headerMap["Course"] !== undefined) newRow[headerMap["Course"]] = u.course || "";
-      if (headerMap["Semester"] !== undefined) newRow[headerMap["Semester"]] = u.semester || "";
-      if (headerMap["Year in NCC"] !== undefined) newRow[headerMap["Year in NCC"]] = u.yearInNcc || "";
-      if (headerMap["School"] !== undefined) newRow[headerMap["School"]] = u.school || "";
+      if (headerMap["Name"] !== undefined) newRow[headerMap["Name"]] = u.name;
+      if (headerMap["Course"] !== undefined) newRow[headerMap["Course"]] = u.course;
+      if (headerMap["Semester"] !== undefined) newRow[headerMap["Semester"]] = u.semester;
+      if (headerMap["Year in NCC"] !== undefined) newRow[headerMap["Year in NCC"]] = u.yearInNcc;
+      if (headerMap["School"] !== undefined) newRow[headerMap["School"]] = u.school;
     }
     const tIdx = data[0].indexOf(today);
     newRow[tIdx] = MARK_SYMBOL;
@@ -70,9 +60,10 @@ async function markAttendance(regNo) {
     data[rowIndex][tIdx] = MARK_SYMBOL;
   }
 
-  await writeSheet("Attendance!A1", data);
+  await writeAttendance("Attendance!A1", data);
   return `Marked ${regNo} for ${today}`;
 }
+
 
 // Routes
 app.get("/", (req, res) => {
@@ -81,9 +72,10 @@ app.get("/", (req, res) => {
 
 app.post("/cadet-login", async (req, res) => {
   const { regNo, password } = req.body;
-  const users = readUsers();
-  const cadet = users[regNo];
+  const cadets = await readCadets();
+  const cadet = cadets[regNo];
   if (!cadet) return res.send("Invalid user");
+
   const ok = await bcrypt.compare(password, cadet.passwordHash);
   if (!ok) return res.send("Invalid password");
 
@@ -103,10 +95,10 @@ app.post("/cadet-login", async (req, res) => {
       <div class="container">
         <h1>Welcome, ${cadet.name}</h1>
         <p><strong>Reg No:</strong> ${cadet.regNo}</p>
-        <p><strong>Course:</strong> ${cadet.course || ""} &nbsp;
-           <strong>Semester:</strong> ${cadet.semester || ""}</p>
-        <p><strong>Year in NCC:</strong> ${cadet.yearInNcc || ""} &nbsp;
-           <strong>School:</strong> ${cadet.school || ""}</p>
+        <p><strong>Course:</strong> ${cadet.course} &nbsp;
+           <strong>Semester:</strong> ${cadet.semester}</p>
+        <p><strong>Year in NCC:</strong> ${cadet.yearInNcc} &nbsp;
+           <strong>School:</strong> ${cadet.school}</p>
         <h2>Your Permanent QR Code</h2>
         <img src="${qrDataUrl}" alt="QR" style="max-width:260px;">
         <p>Show this QR to the admin scanner to mark attendance.</p>
@@ -116,6 +108,7 @@ app.post("/cadet-login", async (req, res) => {
     </html>
   `);
 });
+
 
 app.post("/admin-login", (req, res) => {
   if (req.body.username === ADMIN_USER && req.body.password === ADMIN_PASS) {
@@ -127,7 +120,7 @@ app.post("/admin-login", (req, res) => {
 
 app.get("/admin/dashboard", async (req, res) => {
   if (!req.cookies || !req.cookies.admin) return res.redirect("/admin.html");
-  const data = await readSheet();
+  const data = await readAttendance();
   let tableHTML = "<table border=1>";
   if (data.length) {
     data.forEach((row) => {
@@ -164,7 +157,7 @@ app.get("/admin/dashboard", async (req, res) => {
 app.get("/download", async (req, res) => {
   if (!req.cookies || !req.cookies.admin) return res.status(403).send("Not authorized");
 
-  const data = await readSheet();
+  const data = await readAttendance();
   const wb = XLSX.utils.book_new();
   const ws = XLSX.utils.aoa_to_sheet(data);
   XLSX.utils.book_append_sheet(wb, ws, "Attendance");

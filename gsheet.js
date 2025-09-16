@@ -1,9 +1,7 @@
 // gsheet.js - Google Sheets helper
 const { google } = require("googleapis");
-const fs = require("fs");
-const path = require("path");
 
-// Load credentials from env or file
+// Load credentials
 const credentials = process.env.GSHEET_CREDENTIALS
   ? JSON.parse(process.env.GSHEET_CREDENTIALS)
   : require("./credentials.json");
@@ -16,36 +14,53 @@ const auth = new google.auth.GoogleAuth({
 
 const sheets = google.sheets({ version: "v4", auth });
 
-// Your sheet ID (from Google Sheets URL)
+// Spreadsheet ID
 const SHEET_ID = process.env.SHEET_ID || "PUT_YOUR_SHEET_ID_HERE";
 
-// Read entire sheet
-async function readSheet(range = "Attendance!A:Z") {
+// ---- Cadets Sheet ----
+async function readCadets(range = "Cadets!A:G") {
   const res = await sheets.spreadsheets.values.get({
-    spreadsheetId: SHEET_ID,
+    spreadsheetId: process.env.SHEET_ID,
+    range,
+  });
+  const rows = res.data.values || [];
+  if (rows.length < 2) return {};
+
+  const headers = rows[0];
+  const cadets = {};
+  for (let i = 1; i < rows.length; i++) {
+    const row = rows[i];
+    const regNo = row[0];
+    if (!regNo) continue;
+    cadets[regNo] = {
+      regNo,
+      name: row[1] || "",
+      course: row[2] || "",
+      semester: row[3] || "",
+      yearInNcc: row[4] || "",
+      school: row[5] || "",
+      passwordHash: row[6] || "",
+    };
+  }
+  return cadets;
+}
+
+// ---- Attendance Sheet ----
+async function readAttendance(range = "Attendance!A:Z") {
+  const res = await sheets.spreadsheets.values.get({
+    spreadsheetId: process.env.SHEET_ID,
     range,
   });
   return res.data.values || [];
 }
 
-// Write to sheet (overwrite)
-async function writeSheet(range, values) {
+async function writeAttendance(range, values) {
   await sheets.spreadsheets.values.update({
-    spreadsheetId: SHEET_ID,
+    spreadsheetId: process.env.SHEET_ID,
     range,
     valueInputOption: "RAW",
     requestBody: { values },
   });
 }
 
-// Append row
-async function appendRow(values) {
-  await sheets.spreadsheets.values.append({
-    spreadsheetId: SHEET_ID,
-    range: "Attendance!A:Z",
-    valueInputOption: "RAW",
-    requestBody: { values: [values] },
-  });
-}
-
-module.exports = { readSheet, writeSheet, appendRow };
+module.exports = { readCadets, readAttendance, writeAttendance };
