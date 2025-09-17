@@ -88,6 +88,7 @@ app.post("/cadet-login", async (req, res) => {
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
+      <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
       <link rel="stylesheet" href="/style.css">
       <title>Cadet QR</title>
     </head>
@@ -135,18 +136,19 @@ app.get("/admin/dashboard", async (req, res) => {
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
+      <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
       <link rel="stylesheet" href="/style.css">
       <title>Admin Dashboard</title>
     </head>
     <body>
-      <div class="container">
+      <div class="dash-container">
         <div style="text-align: center; margin-bottom: 20px;">
           <img src="/ncc_logo.png" alt="NCC Logo" style="width: 120px; height: auto;">
         </div>
         <h1>Admin Dashboard</h1>
         <div style="text-align:center; margin-bottom:12px;">
-          <a class="btn" href="/scan.html">Open Scanner</a>
-          <a class="btn" href="/download" style="margin-left:10px">⬇ Export Excel</a>
+          <a class="btn" href="/scan.html">Mark Attendance</a>
+          <a class="btn" href="/download" style="margin-left:10px">Export </a>
           <a class="btn" href="/admin-logout" style="margin-left:10px; background:#e53935">Logout</a>
         </div>
         ${tableHTML}
