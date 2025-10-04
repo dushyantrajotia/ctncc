@@ -193,4 +193,29 @@ app.get("/admin-logout", (req, res) => {
   res.redirect("/admin.html");
 });
 
+// 🟢 JSON endpoint for Expo Admin app
+app.get("/attendance", async (req, res) => {
+  try {
+    const data = await readAttendance(); // your existing GSheet data
+    if (!data || data.length < 2) return res.json([]);
+
+    const headers = data[0]; // first row = headers
+    const rows = data.slice(1);
+
+    // Convert each row to an object: { "Reg No": "123", Name: "John", ... }
+    const jsonData = rows.map((row) => {
+      const obj = {};
+      headers.forEach((header, i) => {
+        obj[header] = row[i] || "";
+      });
+      return obj;
+    });
+
+    res.json(jsonData);
+  } catch (err) {
+    console.error("Failed to fetch attendance JSON:", err.message);
+    res.status(500).json({ error: "Failed to fetch attendance" });
+  }
+});
+
 app.listen(PORT, () => console.log(`Server running on ${PORT}`));
