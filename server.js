@@ -29,7 +29,7 @@ async function markAttendance(regNo) {
 
   let data = await readAttendance();
   if (data.length === 0) {
-    data = [["Reg No", "Name", "Course", "Semester", "Year in NCC", "School"]];
+    data = [["Reg No", "Name", "Course", "Semester", "Year in NCC", "School", "Attendance"]];
   }
 
   if (!data[0].includes(today)) {
@@ -51,6 +51,7 @@ async function markAttendance(regNo) {
       if (headerMap["Semester"] !== undefined) newRow[headerMap["Semester"]] = u.semester;
       if (headerMap["Year in NCC"] !== undefined) newRow[headerMap["Year in NCC"]] = u.yearInNcc;
       if (headerMap["School"] !== undefined) newRow[headerMap["School"]] = u.school;
+      if (headerMap["Attendance"] !== undefined) newRow[headerMap["Attendance"]] = u.attendance;
     }
     const tIdx = data[0].indexOf(today);
     newRow[tIdx] = MARK_SYMBOL;
@@ -79,6 +80,22 @@ app.post("/cadet-login", async (req, res) => {
   const ok = await bcrypt.compare(password, cadet.passwordHash);
   if (!ok) return res.send("Invalid password");
 
+  const attendanceData = await readAttendance();
+  const headers = attendanceData[0];
+  const regNoIndex = headers.indexOf("Reg No");
+  const attendanceIndex = headers.indexOf("Attendance");
+
+  let attendanceValue = "N/A";
+
+  if (regNoIndex !== -1 && attendanceIndex !== -1) {
+    const row = attendanceData.find(
+      (r, i) => i > 0 && r[regNoIndex] === regNo
+    );
+    if (row) {
+      attendanceValue = row[attendanceIndex] || "N/A";
+    }
+  }
+
   const qrPayload = JSON.stringify({ regNo: cadet.regNo, name: cadet.name });
   const qrDataUrl = await QRCode.toDataURL(qrPayload);
 
@@ -100,6 +117,7 @@ app.post("/cadet-login", async (req, res) => {
            <strong>Semester:</strong> ${cadet.semester}</p>
         <p><strong>Year in NCC:</strong> ${cadet.yearInNcc} &nbsp;
            <strong>School:</strong> ${cadet.school}</p>
+        <p><strong>Attendance:</strong> ${attendanceValue}</p>
         <h2>Your Permanent QR Code</h2>
         <img src="${qrDataUrl}" alt="QR" style="max-width:260px;">
         <p>Show this QR to the admin scanner to mark attendance.</p>
