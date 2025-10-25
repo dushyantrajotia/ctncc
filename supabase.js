@@ -18,66 +18,178 @@ async function getCadetCredentials(regNo) {
   return response;
 }
 
-// Get cadet profile details (attendance, personal info)
+// Get cadet profile details
 async function getCadetProfile(regNo) {
   console.log('[Supabase] getCadetProfile called with regNo:', regNo, typeof regNo);
   const response = await supabase
-    .from("attendance")
-    .select("reg_no, name, course, sem, year_in_ncc, school, attendance")
+    .from("cadets")
+    .select("reg_no, name, course, sem, year_in_ncc, school")
     .eq("reg_no", String(regNo))
     .maybeSingle();
   console.log('[Supabase] getCadetProfile response:', response);
   return response;
 }
 
-// Fetch all attendance records for admin dashboard/export
+// Fetch all cadets with their attendance percentage
+// Fetch all cadets with their attendance percentage
 async function getAllAttendance() {
   console.log('[Supabase] getAllAttendance called');
-  const response = await supabase.from("attendance").select();
-  console.log('[Supabase] getAllAttendance response:', response);
-  return response;
+  
+  // Get all cadets
+  const { data: cadets, error: cadetsError } = await supabase
+    .from("cadets")
+    .select("*");
+  
+  if (cadetsError) {
+    console.error('[Supabase] Error fetching cadets:', cadetsError);
+    return { data: null, error: cadetsError };
+  }
+
+  // Get all attendance records
+  const { data: records, error: recordsError } = await supabase
+    .from("attendance_records")
+    .select("*")
+    .order("date", { ascending: true });
+
+  if (recordsError) {
+    console.error('[Supabase] Error fetching attendance records:', recordsError);
+    return { data: null, error: recordsError };
+  }
+
+  // Calculate TOTAL unique class days across all cadets
+  const uniqueDates = [...new Set(records.map(r => r.date))];
+  const totalClassDays = uniqueDates.length;
+
+  console.log(`[Supabase] Total class days: ${totalClassDays}`);
+
+  // Count attendance per cadet
+  const attendanceMap = {};
+  records.forEach(record => {
+    if (!attendanceMap[record.reg_no]) {
+      attendanceMap[record.reg_no] = { present: 0 };
+    }
+    if (record.status === 'P') {
+      attendanceMap[record.reg_no].present++;
+    }
+  });
+
+  // Combine cadet info with attendance using total class days
+  const result = cadets.map(cadet => {
+    const att = attendanceMap[cadet.reg_no] || { present: 0 };
+    const percentage = totalClassDays > 0 
+      ? ((att.present / totalClassDays) * 100).toFixed(2) 
+      : '0.00';
+    
+    return {
+      ...cadet,
+      attendance: `${percentage}%`,
+      total_days: totalClassDays,        // Total possible class days
+      present_days: att.present,         // Days this cadet attended
+      absent_days: totalClassDays - att.present  // Days missed
+    };
+  });
+
+  console.log('[Supabase] getAllAttendance response:', result);
+  return { data: result, error: null };
 }
 
-// Mark attendance for a cadet on given date with given symbol (e.g. "P")
+// Mark attendance for a cadet on given date
 async function markAttendance(regNo, date, symbol = "P") {
   console.log('[Supabase] markAttendance called:', regNo, date, symbol);
-  const { data: attendanceRow, error } = await supabase
-    .from("attendance")
-    .select()
+  
+  // Upsert: insert if not exists, do nothing if already marked
+  const { data, error } = await supabase
+    .from("attendance_records")
+    .upsert(
+      { reg_no: String(regNo), date, status: symbol },
+      { onConflict: "reg_no,date" }
+    );
+
+  if (error) {
+    console.error('[Supabase] markAttendance error:', error);
+    throw new Error(error.message);
+  }
+
+  console.log(`[Supabase] markAttendance: Marked ${regNo} as ${symbol} for ${date}`);
+  return `Marked ${regNo} ${symbol === 'P' ? 'present' : 'absent'} for ${date}`;
+}
+
+// Get cadet profile WITH calculated attendance percentage
+async function getCadetProfileWithAttendance(regNo) {
+  console.log('[Supabase] getCadetProfileWithAttendance called with regNo:', regNo, typeof regNo);
+  
+  // Get cadet profile
+  const { data: cadet, error: cadetError } = await supabase
+    .from("cadets")
+    .select("reg_no, name, course, sem, year_in_ncc, school")
     .eq("reg_no", String(regNo))
     .maybeSingle();
 
-  if (attendanceRow) {
-    const updateData = {};
-    updateData[date] = symbol;
-    const { error: updateError } = await supabase
-      .from("attendance")
-      .update(updateData)
-      .eq("reg_no", String(regNo));
-    if (updateError) {
-      console.error('[Supabase] markAttendance update error:', updateError);
-      throw new Error(updateError.message);
-    }
-    console.log(`[Supabase] markAttendance: Updated row for reg_no ${regNo}`);
-    return `Marked ${regNo} present for ${date}`;
-  } else {
-    const newRow = { reg_no: String(regNo), [date]: symbol };
-    const { error: insertError } = await supabase
-      .from("attendance")
-      .insert([newRow]);
-    if (insertError) {
-      console.error('[Supabase] markAttendance insert error:', insertError);
-      throw new Error(insertError.message);
-    }
-    console.log(`[Supabase] markAttendance: Inserted new row for reg_no ${regNo}`);
-    return `Marked ${regNo} present for ${date}`;
+  if (cadetError || !cadet) {
+    console.log('[Supabase] Cadet not found:', cadetError);
+    return { data: null, error: cadetError };
   }
+
+  // Get all attendance records to calculate total class days
+  const { data: allRecords, error: allRecordsError } = await supabase
+    .from("attendance_records")
+    .select("date");
+
+  if (allRecordsError) {
+    console.error('[Supabase] Error fetching all records:', allRecordsError);
+    return { data: null, error: allRecordsError };
+  }
+
+  // Calculate total unique class days
+  const uniqueDates = [...new Set(allRecords.map(r => r.date))];
+  const totalClassDays = uniqueDates.length;
+
+  // Get this cadet's attendance records
+  const { data: cadetRecords, error: cadetRecordsError } = await supabase
+    .from("attendance_records")
+    .select("*")
+    .eq("reg_no", String(regNo));
+
+  if (cadetRecordsError) {
+    console.error('[Supabase] Error fetching cadet records:', cadetRecordsError);
+    return { data: null, error: cadetRecordsError };
+  }
+
+  // Count present days
+  const presentDays = cadetRecords.filter(r => r.status === 'P').length;
+  const percentage = totalClassDays > 0 
+    ? ((presentDays / totalClassDays) * 100).toFixed(2) 
+    : '0.00';
+
+  const result = {
+    ...cadet,
+    attendance: `${percentage}%`,
+    total_days: totalClassDays,
+    present_days: presentDays,
+    absent_days: totalClassDays - presentDays
+  };
+
+  console.log('[Supabase] getCadetProfileWithAttendance response:', result);
+  return { data: result, error: null };
+}
+
+// Get attendance records for a specific cadet
+async function getCadetAttendanceHistory(regNo) {
+  const { data, error } = await supabase
+    .from("attendance_records")
+    .select("*")
+    .eq("reg_no", String(regNo))
+    .order("date", { ascending: false });
+  
+  return { data, error };
 }
 
 module.exports = {
   getCadetCredentials,
   getCadetProfile,
+  getCadetProfileWithAttendance,
   getAllAttendance,
   markAttendance,
+  getCadetAttendanceHistory,
   supabase,
 };
