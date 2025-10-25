@@ -8,7 +8,7 @@ const bcrypt = require("bcryptjs");
 const XLSX = require("xlsx");
 const {
   getCadetCredentials,
-  getCadetProfile,
+  getCadetProfileWithAttendance,
   getAllAttendance,
   markAttendance,
 } = require("./supabase");
@@ -49,8 +49,9 @@ app.post("/cadet-login", async (req, res) => {
     return res.send("Invalid password");
   }
 
-  const { data: cadetDetails, error: cdError } = await getCadetProfile(regNo);
-  console.log('[Server] getCadetProfile result:', cadetDetails, cdError);
+  // CHANGED: Use getCadetProfileWithAttendance instead of getCadetProfile
+  const { data: cadetDetails, error: cdError } = await getCadetProfileWithAttendance(regNo);
+  console.log('[Server] getCadetProfileWithAttendance result:', cadetDetails, cdError);
 
   if (cdError || !cadetDetails) {
     console.log('[Server] Cadet profile not found');
@@ -78,7 +79,8 @@ app.post("/cadet-login", async (req, res) => {
         <p><strong>Semester:</strong> ${cadetDetails.sem}</p>
         <p><strong>Year in NCC:</strong> ${cadetDetails.year_in_ncc}</p>
         <p><strong>School:</strong> ${cadetDetails.school}</p>
-        <p><strong>Attendance:</strong> ${cadetDetails.attendance || 'N/A'}</p>
+        <p><strong>Attendance:</strong> ${cadetDetails.attendance}</p>
+        <p><strong>Present Days:</strong> ${cadetDetails.present_days} / ${cadetDetails.total_days}</p>
         <h2>Your Permanent QR Code</h2>
         <img src="${qrDataUrl}" alt="QR" style="max-width:260px;" />
         <p>Show this QR to the admin scanner to mark attendance.</p>
