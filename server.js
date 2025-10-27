@@ -6,11 +6,13 @@ const cookieParser = require("cookie-parser");
 const QRCode = require("qrcode");
 const bcrypt = require("bcryptjs");
 const XLSX = require("xlsx");
+const fs = require("fs");
 const {
   getCadetCredentials,
   getCadetProfileWithAttendance,
   getAllAttendance,
   markAttendance,
+  supabase
 } = require("./supabase");
 
 const app = express();
@@ -102,9 +104,26 @@ app.post("/admin-login", (req, res) => {
 app.get("/admin/dashboard", async (req, res) => {
   if (!req.cookies || !req.cookies.admin) return res.redirect("/admin.html");
 
-  const { data: attendanceRows, error: attError } = await getAllAttendance();
+  const yearFilter = req.query.year_in_ncc || ""; // Read filter from query
+
+  // Pass year filter to the attendance fetcher
+  const { data: attendanceRows, error: attError } = await getAllAttendance(yearFilter);
   console.log('[Server] getAllAttendance result:', attendanceRows, attError);
   if (attError) return res.send("Failed to load attendance");
+
+  // Build the selectable filtering form (put this above the table)
+  const filterForm = `
+    <form method="get" action="/admin/dashboard" style="margin-bottom:14px;">
+      <label for="year_in_ncc">Year in NCC:</label>
+      <select name="year_in_ncc" id="year_in_ncc" onchange="this.form.submit()">
+        <option value="" ${yearFilter === '' ? 'selected' : ''}>All Years</option>
+        <option value="1st" ${yearFilter === '1st' ? 'selected' : ''}>1st Year</option>
+        <option value="2nd" ${yearFilter === '2nd' ? 'selected' : ''}>2nd Year</option>
+        <option value="3rd" ${yearFilter === '3rd' ? 'selected' : ''}>3rd Year</option>
+      </select>
+      <noscript><button type="submit">Filter</button></noscript>
+    </form>
+  `;
 
   let tableHTML = "<table border=1>";
   if (attendanceRows.length) {
@@ -136,13 +155,72 @@ app.get("/admin/dashboard", async (req, res) => {
         <div style="text-align:center; margin-bottom:12px;">
           <a class="btn" href="/scan.html">Mark Attendance</a>
           <a class="btn" href="/download" style="margin-left:10px">Export</a>
+          <form action="/export-excel" method="get" target="_blank" style="margin-bottom:14px;">
+            <input type="date" name="date" required>
+            <button class="btn" type="submit">Export Present Excel</button>
+          </form>
           <a class="btn" href="/admin-logout" style="margin-left:10px; background:#e53935">Logout</a>
         </div>
+        ${filterForm}
         ${tableHTML}
       </div>
     </body>
     </html>
   `);
+});
+
+app.get("/export-excel", async (req, res) => {
+  if (!req.cookies || !req.cookies.admin) {
+    return res.status(403).send("Not authorized");
+  }
+  const date = req.query.date;
+  if (!date) return res.status(400).send("Date parameter required as 'date=YYYY-MM-DD'");
+
+  // Get list of cadets who are present on that date
+  const { data: presentRecords, error } = await supabase
+    .from("attendance_records")
+    .select("reg_no")
+    .eq("date", date)
+    .eq("status", "P");
+
+  if (error) return res.status(500).send("DB error");
+
+  const presentRegNos = presentRecords.map(r => r.reg_no);
+
+  if (presentRegNos.length === 0) {
+    return res.status(404).send("No present cadets for this date");
+  }
+
+  // Fetch cadet profile info for those present
+  const { data: cadets, error: cadetError } = await supabase
+    .from("cadets")
+    .select("reg_no, name, course, sem, school")
+    .in("reg_no", presentRegNos);
+
+  if (cadetError) return res.status(500).send("DB error: Failed to fetch cadets");
+
+  // Prepare data for Excel
+  const headers = ["Reg No", "Name", "Course", "Sem", "School"];
+  const rows = cadets.map(cadet => [
+    cadet.reg_no,
+    cadet.name,
+    cadet.course,
+    cadet.sem,
+    cadet.school
+  ]);
+  const dataArray = [headers, ...rows];
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(dataArray);
+  XLSX.utils.book_append_sheet(wb, ws, `Present_${date}`);
+
+  const filePath = path.join(__dirname, `present_cadets_${date}.xlsx`);
+  XLSX.writeFile(wb, filePath);
+
+  res.download(filePath, `present_cadets_${date}.xlsx`, (err) => {
+    if (err) console.error("Download error:", err);
+    fs.unlink(filePath, () => {});
+  });
 });
 
 app.get("/download", async (req, res) => {
