@@ -12,6 +12,7 @@ const {
   getCadetProfileWithAttendance,
   getAllAttendance,
   markAttendance,
+  getAbsentCadetsByDate,
   supabase
 } = require("./supabase");
 
@@ -159,6 +160,16 @@ app.get("/admin/dashboard", async (req, res) => {
             <input type="date" name="date" required>
             <button class="btn" type="submit">Export Present Excel</button>
           </form>
+          <form action="/export-absent-excel" method="get" target="_blank" style="margin-bottom:14px;">
+            <input type="date" name="date" required />
+            <select name="year_in_ncc" required>
+              <option value="">Select Year</option>
+              <option value="1st">1st Year</option>
+              <option value="2nd">2nd Year</option>
+              <option value="3rd">3rd Year</option>
+            </select>
+            <button class="btn" type="submit">Download Absent Cadets Excel</button>
+          </form>
           <a class="btn" href="/admin-logout" style="margin-left:10px; background:#e53935">Logout</a>
         </div>
         ${filterForm}
@@ -223,6 +234,49 @@ app.get("/export-excel", async (req, res) => {
   });
 });
 
+app.get("/export-absent-excel", async (req, res) => {
+  if (!req.cookies || !req.cookies.admin) {
+    return res.status(403).send("Not authorized");
+  }
+
+  const date = req.query.date;
+  const year = req.query.year_in_ncc || "";
+
+  if (!date) return res.status(400).send("Date query parameter required");
+
+  const { data: absentCadets, error } = await getAbsentCadetsByDate(year, date);
+
+  if (error) return res.status(500).send("Failed to fetch absent cadets");
+
+  if (!absentCadets || absentCadets.length === 0) {
+    return res.status(404).send("No absent cadets found");
+  }
+
+  // Prepare the Excel data
+  const headers = ["Reg No", "Name", "Course", "Sem", "School"];
+  const rows = absentCadets.map(cadet => [
+    cadet.reg_no,
+    cadet.name,
+    cadet.course,
+    cadet.sem,
+    cadet.school,
+  ]);
+
+  const dataArray = [headers, ...rows];
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(dataArray);
+  XLSX.utils.book_append_sheet(wb, ws, `Absent_${date}`);
+
+  const filePath = path.join(__dirname, `absent_cadets_${date}.xlsx`);
+  XLSX.writeFile(wb, filePath);
+
+  res.download(filePath, `absent_cadets_${date}.xlsx`, err => {
+    if (err) console.error("Download error:", err);
+    fs.unlink(filePath, () => {});
+  });
+});
+
+
 app.get("/download", async (req, res) => {
   if (!req.cookies || !req.cookies.admin) return res.status(403).send("Not authorized");
 
@@ -262,6 +316,24 @@ app.post("/mark-attendance", async (req, res) => {
   } catch (err) {
     console.error('[Server] Mark attendance error:', err.message);
     res.json({ success: false, message: err.message });
+  }
+});
+
+app.post('/mark-attendance-date', async (req, res) => {
+  if (!req.cookies || !req.cookies.admin) {
+    return res.status(403).json({ success: false, message: 'Not authorized' });
+  }
+  const { regNo, date, status } = req.body;
+
+  if (!regNo || !date || !status) {
+    return res.status(400).json({ success: false, message: 'Missing parameters' });
+  }
+
+  try {
+    const msg = await markAttendance(regNo, date, status);
+    res.json({ success: true, message: msg });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
   }
 });
 
