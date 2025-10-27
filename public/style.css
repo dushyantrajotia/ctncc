@@ -1,10 +1,210 @@
-body { font-family: 'Poppins', sans-serif; background:#f3f4f6; margin:0; min-height: 100vh; background: linear-gradient(to bottom, #FF9933, #FFFFFF, #138808); }
-.container { max-width:720px; margin:40px auto; background:#fff; padding:24px; border-radius:12px; box-shadow:0 8px 20px rgba(0,0,0,0.06); }
-.dash-container { max-width:100%; margin:40px auto; background:#fff; padding:24px; border-radius:12px; box-shadow:0 8px 20px rgba(0,0,0,0.06); }
-h1 { text-align:center; margin:0 0 16px 0; color:#1f2937; }
-label { display:block; margin-top:12px; font-weight:600; color:#374151; }
-input { width:100%; padding:10px; margin-top:6px; border-radius:8px; border:1px solid #e5e7eb; }
-button, .btn { display:inline-block; padding:10px 16px; background:#2563eb; color:#fff; border-radius:8px; border:none; cursor:pointer; text-decoration:none; font-weight:600; margin-top:14px; }
-.divider { text-align:center; margin:18px 0; color:#9ca3af; }
-table { width:100%; border-collapse:collapse; margin-top:12px; }
-table th, table td { border:1px solid #e5e7eb; padding:8px; text-align:center; }
+/* Global resets & body */
+body, html {
+  margin: 0; padding: 0; height: 100vh;
+  font-family: 'Poppins', sans-serif;
+  background: whitesmoke;
+  color: #1f2937;
+}
+
+/* Login and Scan container: side-by-side flex */
+.login-container, .scan-container {
+  display: flex;
+  max-width: 900px;
+  width: 100%;
+  margin: 40px auto;
+  background: #fff;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+/* Left panel with logo */
+.login-left, .left-panel {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-right: 1px solid #e5e7eb;
+  background: #f9fafb;
+  padding: 40px 20px;
+}
+.login-logo, .scan-logo {
+  max-width: 180px;
+  height: auto;
+}
+
+/* Right panel with forms and content */
+.login-right, .right-panel {
+  flex: 2;
+  padding: 40px 30px;
+  box-sizing: border-box;
+}
+
+/* Page titles */
+.login-title {
+  font-weight: 600;
+  font-size: 28px;
+  margin: 0 0 20px 0;
+  text-align: center;
+  color: #1f2937;
+}
+
+/* Forms */
+.login-form {
+  width: 100%;
+  max-width: 320px;
+  margin: 0 auto;
+}
+.login-form label {
+  display: block;
+  margin-top: 12px;
+  font-weight: 600;
+  color: #374151;
+}
+.login-form input {
+  width: 100%;
+  padding: 10px;
+  margin-top: 6px;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  box-sizing: border-box;
+}
+.login-btn {
+  width: 100%;
+  margin-top: 16px;
+  padding: 12px 0;
+  background: #2563eb;
+  border: none;
+  border-radius: 8px;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Button alternative */
+.btn, .btn-alt {
+  display: inline-block;
+  padding: 10px 16px;
+  background: #2563eb;
+  color: #fff;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  font-weight: 600;
+  margin-top: 14px;
+  text-decoration: none;
+  text-align: center;
+}
+.btn-alt {
+  background: #374151;
+}
+
+/* Divider */
+.divider {
+  text-align: center;
+  margin: 18px 0;
+  color: #9ca3af;
+}
+.divider span {
+  background: #fff;
+  padding: 0 10px;
+  position: relative;
+  top: -12px;
+}
+
+/* Alternative login */
+.login-alt {
+  text-align: center;
+  margin-top: 10px;
+}
+
+/* Scan page controls */
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.controls select,
+.controls button {
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  min-width: 120px;
+  transition: background-color 0.3s;
+}
+.controls button.stop-btn {
+  background: #e53935;
+  color: white;
+  border: none;
+}
+.controls button.permission-btn {
+  background: #0277bd;
+  color: white;
+  border: none;
+}
+.controls select {
+  border: 1px solid #ccc;
+  color: #333;
+  background: white;
+}
+
+/* Scan reader */
+#reader {
+  width: 100%;
+  max-width: 480px;
+  height: 320px;
+  background: black;
+  margin: 0 auto 20px auto;
+  border-radius: 12px;
+  box-shadow: 0 0 8px rgba(0,0,0,0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 16px;
+}
+
+/* Status & log */
+#status {
+  text-align: center;
+  font-weight: 600;
+  margin-bottom: 10px;
+  color: #1e40af;
+  min-height: 22px;
+}
+#log {
+  background: #fafafa;
+  border: 1px solid #ddd;
+  padding: 12px;
+  max-height: 220px;
+  overflow-y: auto;
+  font-family: monospace;
+  font-size: 13px;
+  color: #111;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  text-align: left;
+}
+
+/* Responsive stacking on smaller screens */
+@media (max-width: 768px) {
+  .login-container, .scan-container {
+    flex-direction: column;
+    max-width: 90vw;
+  }
+  .login-left, .left-panel {
+    border-right: none;
+    border-bottom: 1px solid #e5e7eb;
+    padding: 20px;
+  }
+  .login-right, .right-panel {
+    padding: 20px;
+  }
+  #reader {
+    max-width: 100%;
+    height: 260px;
+  }
+}

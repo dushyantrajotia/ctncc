@@ -1,31 +1,35 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Cadet Login</title>
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-  <div class="container">
-    <div style="text-align: center; margin-bottom: 20px;">
-      <img src="ncc_logo.png" alt="NCC Logo" style="width: 120px; height: auto;">
+  <div class="login-container">
+    <div class="login-left">
+      <img src="ncc_logo.png" alt="NCC Logo" class="login-logo" />
     </div>
-    <h1>Cadet Login</h1>
-    <form action="/cadet-login" method="POST">
-      <label for="regNo">User:</label>
-      <input id="regNo" name="regNo" required>
 
-      <label for="password">Password:</label>
-      <input id="password" name="password" type="password" required>
+    <div class="login-right">
+      <h1 class="login-title">Cadet Login</h1>
+      <form action="/cadet-login" method="POST" class="login-form">
+        <label for="regNo">Registration Number:</label>
+        <input id="regNo" name="regNo" required placeholder="Enter Registration Number" />
 
-      <button type="submit">Login</button>
-    </form>
+        <label for="password">Password:</label>
+        <input id="password" name="password" type="password" required placeholder="Enter Password" />
 
-    <div class="divider"><span>or</span></div>
-    <div style="text-align:center">
-      <a class="btn" href="/admin.html">Login as Admin</a>
+        <button type="submit" class="btn login-btn">Login</button>
+      </form>
+
+      <div class="divider"><span>or</span></div>
+
+      <div class="login-alt"> 
+        <a class="btn btn-alt" href="/admin.html">Login as Admin</a>
+      </div>
     </div>
   </div>
 </body>
