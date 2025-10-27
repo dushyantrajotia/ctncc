@@ -119,12 +119,15 @@ body, html {
 }
 
 /* Scan page controls */
+/* Controls row stays above scanner */
 .controls {
   display: flex;
   justify-content: center;
   gap: 10px;
   flex-wrap: wrap;
-  margin-bottom: 20px;
+  margin-bottom: 12px; /* Give space below controls */
+  z-index: 10;
+  position: relative;
 }
 .controls select,
 .controls button {
@@ -151,20 +154,25 @@ body, html {
   background: white;
 }
 
-/* Scan reader */
 #reader {
-  width: 100%;
-  max-width: 480px;
-  height: 320px;
-  background: black;
-  margin: 0 auto 20px auto;
+  width: 100% !important;            /* Full width responsive */
+  max-width: 360px;                  /* Suitable for mobile screens */
+  height: 360px !important;          /* Square box */
+  margin: 12px auto 20px auto;
   border-radius: 12px;
   box-shadow: 0 0 8px rgba(0,0,0,0.15);
-  display: flex;
+  background: black;
+  display: flex !important;
   align-items: center;
   justify-content: center;
-  color: white;
-  font-size: 16px;
+  overflow: hidden !important;      /* Prevent overflow */
+}
+
+/* Make the video/canvas inside fill the container fully */
+#reader > video, #reader > canvas {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
 }
 
 /* Status & log */

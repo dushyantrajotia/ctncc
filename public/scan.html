@@ -99,9 +99,10 @@
       }
       setStatus('Starting scanner with camera: ' + currentCameraId);
       try {
+        const boxSize = window.innerWidth < 400 ? 200 : 250;
         await html5QrCode.start(
           currentCameraId,
-          { fps: 10, qrbox: 250 },
+          { fps: 10, qrbox: boxSize },
           qrSuccessCallback
         );
         setStatus('Scanner started. Point camera at QR.');
