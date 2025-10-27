@@ -105,38 +105,64 @@ app.post("/admin-login", (req, res) => {
 app.get("/admin/dashboard", async (req, res) => {
   if (!req.cookies || !req.cookies.admin) return res.redirect("/admin.html");
 
-  const yearFilter = req.query.year_in_ncc || ""; // Read filter from query
+  // Fetch distinct schools to list in the filter dropdown
+  const { data: schools, error: schoolErr } = await supabase
+    .from("cadets")
+    .select("school")
+    .neq("school", null);
+  const schoolList = [...new Set((schools || []).map(row => row.school).filter(Boolean))].sort();
 
-  // Pass year filter to the attendance fetcher
-  const { data: attendanceRows, error: attError } = await getAllAttendance(yearFilter);
-  console.log('[Server] getAllAttendance result:', attendanceRows, attError);
+  // Read filters from query params
+  const yearFilter = req.query.year_in_ncc || "";
+  const schoolFilter = req.query.school || "";
+
+  // Fetch attendance data applying both filters
+  const { data: attendanceRows, error: attError } = await getAllAttendance(yearFilter, schoolFilter);
   if (attError) return res.send("Failed to load attendance");
 
-  // Build the selectable filtering form (put this above the table)
+  // Build filter HTML with Year and School selects
   const filterForm = `
-    <form method="get" action="/admin/dashboard" style="margin-bottom:14px;">
-      <label for="year_in_ncc">Year in NCC:</label>
-      <select name="year_in_ncc" id="year_in_ncc" onchange="this.form.submit()">
-        <option value="" ${yearFilter === '' ? 'selected' : ''}>All Years</option>
-        <option value="1st" ${yearFilter === '1st' ? 'selected' : ''}>1st Year</option>
-        <option value="2nd" ${yearFilter === '2nd' ? 'selected' : ''}>2nd Year</option>
-        <option value="3rd" ${yearFilter === '3rd' ? 'selected' : ''}>3rd Year</option>
-      </select>
-      <noscript><button type="submit">Filter</button></noscript>
+    <form method="get" action="/admin/dashboard" class="filters-form">
+      <div>
+        <label for="year_in_ncc">Year in NCC:</label>
+        <select name="year_in_ncc" id="year_in_ncc" onchange="this.form.submit()">
+          <option value="" ${yearFilter === '' ? 'selected' : ''}>All Years</option>
+          <option value="1st" ${yearFilter === '1st' ? 'selected' : ''}>1st Year</option>
+          <option value="2nd" ${yearFilter === '2nd' ? 'selected' : ''}>2nd Year</option>
+          <option value="3rd" ${yearFilter === '3rd' ? 'selected' : ''}>3rd Year</option>
+        </select>
+      </div>
+      <div>
+        <label for="school">School:</label>
+        <select name="school" id="school" onchange="this.form.submit()">
+          <option value="" ${schoolFilter === '' ? 'selected' : ''}>All Schools</option>
+          ${schoolList.map(school => 
+            `<option value="${school}" ${schoolFilter === school ? 'selected' : ''}>${school}</option>`
+          ).join('')}
+        </select>
+      </div>
     </form>
   `;
 
-  let tableHTML = "<table border=1>";
+  // Build attendance table with default borders and grouping (already handled via sorting inside getAllAttendance)
+  let tableHTML = '<table border="1" cellspacing="0" cellpadding="6" style="width: 100%; border-collapse: collapse;">';
   if (attendanceRows.length) {
     const headers = Object.keys(attendanceRows[0]);
-    tableHTML += "<tr>" + headers.map(h => `<th>${h}</th>`).join("") + "</tr>";
-
+    tableHTML += '<thead><tr>' + headers.map(h => `<th style="background:#77b4e6ff;">${h}</th>`).join("") + '</tr></thead>';
+    tableHTML += '<tbody>';
     attendanceRows.forEach(row => {
-      tableHTML += "<tr>" + headers.map(h => `<td>${row[h] || ""}</td>`).join("") + "</tr>";
+      tableHTML += '<tr>' + headers.map(h => `<td>${row[h] || ""}</td>`).join("") + '</tr>';
     });
+    tableHTML += '</tbody>';
+  } else {
+    tableHTML += '<tr><td colspan="10" style="text-align:center;">No attendance data available.</td></tr>';
   }
-  tableHTML += "</table>";
+  tableHTML += '</table>';
 
+  console.log('Schools fetched:', schoolList);
+  console.log('FilterForm HTML:', filterForm);
+
+  // Responsive header + buttons arrangement
   res.send(`
     <!doctype html>
     <html>
@@ -146,39 +172,156 @@ app.get("/admin/dashboard", async (req, res) => {
       <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet" />
       <link rel="stylesheet" href="/style.css" />
       <title>Admin Dashboard</title>
+      <style>
+        /* Header with logo and title side by side */
+        .header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          max-width: 450px;
+          margin: 20px auto 10px auto;
+          padding: 0 16px;
+        }
+        .header img {
+          height: 48px;
+        }
+        .header h1 {
+          font-weight: 600;
+          color: #1f2937;
+          margin: 0;
+        }
+
+        /* Button row */
+        .button-row {
+          max-width: 900px;
+          margin: 14px auto;
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .button-row a.btn, .button-row form {
+          margin: 0;
+          display: inline-block;
+        }
+
+        .button-row form input,
+        .button-row form button {
+          margin-right: 6px;
+          padding: 8px 14px;
+          border-radius: 6px;
+          border: 1px solid #ddd;
+          font-weight: 600;
+          cursor: pointer;
+        }
+
+        .button-row form button {
+          background-color: #2563eb;
+          color: white;
+          border: none;
+        }
+        .button-row a.btn.logout {
+          background-color: #e53935;
+          color: white;
+          padding: 10px 16px;
+          border-radius: 8px;
+          text-decoration: none;
+          font-weight: 600;
+          border: none;
+          cursor: pointer;
+        }
+
+        /* Container for filters and table */
+        .content-container {
+          max-width: 900px;
+          margin: 20px auto;
+          padding: 0 16px;
+        }
+
+        /* Filters form margin to separate from buttons */
+        .filters-form {
+          margin-bottom: 20px;
+          display: flex;
+          gap: 1rem;
+          justify-content: center;
+          flex-wrap: wrap;
+        }
+
+        .filters-form label {
+          font-weight: 600;
+          margin-right: 8px;
+        }
+
+        .filters-form select {
+          border-radius: 6px;
+          padding: 6px 10px;
+          border: 1px solid #ccc;
+          font-size: 1rem;
+          cursor: pointer;
+        }
+
+      </style>
     </head>
     <body>
-      <div class="dash-container">
-        <div style="text-align: center; margin-bottom: 20px;">
-          <img src="/ncc_logo.png" alt="NCC Logo" style="width: 120px; height: auto;" />
-        </div>
+      <div class="header">
+        <img src="/ncc_logo.png" alt="NCC Logo" />
         <h1>Admin Dashboard</h1>
-        <div style="text-align:center; margin-bottom:12px;">
-          <a class="btn" href="/scan.html">Mark Attendance</a>
-          <a class="btn" href="/download" style="margin-left:10px">Export</a>
-          <form action="/export-excel" method="get" target="_blank" style="margin-bottom:14px;">
-            <input type="date" name="date" required>
-            <button class="btn" type="submit">Export Present Excel</button>
-          </form>
-          <form action="/export-absent-excel" method="get" target="_blank" style="margin-bottom:14px;">
-            <input type="date" name="date" required />
-            <select name="year_in_ncc" required>
-              <option value="">Select Year</option>
-              <option value="1st">1st Year</option>
-              <option value="2nd">2nd Year</option>
-              <option value="3rd">3rd Year</option>
+      </div>
+
+      <div class="button-row">
+        <a href="/scan.html" class="btn">Mark Attendance</a>
+        <a href="/download" class="btn">Export</a>
+
+        <form action="/export-excel" method="get" target="_blank" style="display: inline-flex; align-items: center;">
+          <input type="date" name="date" required />
+          <button type="submit">Export Present Excel</button>
+        </form>
+
+        <form action="/export-absent-excel" method="get" target="_blank" style="display: inline-flex; align-items: center;">
+          <input type="date" name="date" required />
+          <select name="year_in_ncc" required>
+            <option value="">Select Year</option>
+            <option value="1st">1st Year</option>
+            <option value="2nd">2nd Year</option>
+            <option value="3rd">3rd Year</option>
+          </select>
+          <button type="submit">Download Absent Cadets Excel</button>
+        </form>
+
+        <a href="/admin-logout" class="btn logout">Logout</a>
+      </div>
+
+      <div class="content-container">
+        <form method="get" action="/admin/dashboard" class="filters-form">
+          <div>
+            <label for="year_in_ncc">Year in NCC:</label>
+            <select name="year_in_ncc" id="year_in_ncc" onchange="this.form.submit()">
+              <option value="" ${yearFilter === '' ? 'selected' : ''}>All Years</option>
+              <option value="1st" ${yearFilter === '1st' ? 'selected' : ''}>1st Year</option>
+              <option value="2nd" ${yearFilter === '2nd' ? 'selected' : ''}>2nd Year</option>
+              <option value="3rd" ${yearFilter === '3rd' ? 'selected' : ''}>3rd Year</option>
             </select>
-            <button class="btn" type="submit">Download Absent Cadets Excel</button>
-          </form>
-          <a class="btn" href="/admin-logout" style="margin-left:10px; background:#e53935">Logout</a>
-        </div>
-        ${filterForm}
+          </div>
+          <div>
+            <label for="school">School:</label>
+            <select name="school" id="school" onchange="this.form.submit()">
+              <option value="" ${schoolFilter === '' ? 'selected' : ''}>All Schools</option>
+              ${schoolList.map(school =>
+                `<option value="${school}" ${schoolFilter === school ? 'selected' : ''}>${school}</option>`
+              ).join('')}
+            </select>
+          </div>
+        </form>
+
         ${tableHTML}
       </div>
     </body>
     </html>
   `);
 });
+
 
 app.get("/export-excel", async (req, res) => {
   if (!req.cookies || !req.cookies.admin) {
@@ -212,6 +355,10 @@ app.get("/export-excel", async (req, res) => {
 
   // Prepare data for Excel
   const headers = ["Reg No", "Name", "Course", "Sem", "School"];
+
+  // After fetching cadets (present ones)
+  cadets.sort((a, b) => a.school.localeCompare(b.school));
+
   const rows = cadets.map(cadet => [
     cadet.reg_no,
     cadet.name,
@@ -254,6 +401,9 @@ app.get("/export-absent-excel", async (req, res) => {
 
   // Prepare the Excel data
   const headers = ["Reg No", "Name", "Course", "Sem", "School"];
+
+  absentCadets.sort((a, b) => a.school.localeCompare(b.school));
+
   const rows = absentCadets.map(cadet => [
     cadet.reg_no,
     cadet.name,
@@ -275,7 +425,6 @@ app.get("/export-absent-excel", async (req, res) => {
     fs.unlink(filePath, () => {});
   });
 });
-
 
 app.get("/download", async (req, res) => {
   if (!req.cookies || !req.cookies.admin) return res.status(403).send("Not authorized");
