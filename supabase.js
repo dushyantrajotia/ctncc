@@ -31,14 +31,11 @@ async function getCadetProfile(regNo) {
 }
 
 // Fetch all cadets with their attendance percentage, filtered by year_in_ncc if provided
-async function getAllAttendance(yearFilter = "") {
-  console.log('[Supabase] getAllAttendance called with yearFilter:', yearFilter);
+async function getAllAttendance(yearFilter = "", schoolFilter = "") {
 
-  // Get all cadets, optionally filtered by year_in_ncc
   let cadetQuery = supabase.from("cadets").select("*");
-  if (yearFilter) {
-    cadetQuery = cadetQuery.eq("year_in_ncc", yearFilter);
-  }
+  if (yearFilter) cadetQuery = cadetQuery.eq("year_in_ncc", yearFilter);
+  if (schoolFilter) cadetQuery = cadetQuery.eq("school", schoolFilter);
   const { data: cadets, error: cadetsError } = await cadetQuery;
 
   if (cadetsError) {
@@ -56,6 +53,12 @@ async function getAllAttendance(yearFilter = "") {
     console.error('[Supabase] Error fetching attendance records:', recordsError);
     return { data: null, error: recordsError };
   }
+
+  cadets.sort((a, b) => {
+    if (a.school < b.school) return -1;
+    if (a.school > b.school) return 1;
+    return String(a.reg_no).localeCompare(String(b.reg_no));
+  });
 
   // Calculate TOTAL unique class days across all cadets
   const uniqueDates = [...new Set(records.map(r => r.date))];
