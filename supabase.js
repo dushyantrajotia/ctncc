@@ -30,16 +30,17 @@ async function getCadetProfile(regNo) {
   return response;
 }
 
-// Fetch all cadets with their attendance percentage
-// Fetch all cadets with their attendance percentage
-async function getAllAttendance() {
-  console.log('[Supabase] getAllAttendance called');
-  
-  // Get all cadets
-  const { data: cadets, error: cadetsError } = await supabase
-    .from("cadets")
-    .select("*");
-  
+// Fetch all cadets with their attendance percentage, filtered by year_in_ncc if provided
+async function getAllAttendance(yearFilter = "") {
+  console.log('[Supabase] getAllAttendance called with yearFilter:', yearFilter);
+
+  // Get all cadets, optionally filtered by year_in_ncc
+  let cadetQuery = supabase.from("cadets").select("*");
+  if (yearFilter) {
+    cadetQuery = cadetQuery.eq("year_in_ncc", yearFilter);
+  }
+  const { data: cadets, error: cadetsError } = await cadetQuery;
+
   if (cadetsError) {
     console.error('[Supabase] Error fetching cadets:', cadetsError);
     return { data: null, error: cadetsError };
@@ -59,7 +60,6 @@ async function getAllAttendance() {
   // Calculate TOTAL unique class days across all cadets
   const uniqueDates = [...new Set(records.map(r => r.date))];
   const totalClassDays = uniqueDates.length;
-
   console.log(`[Supabase] Total class days: ${totalClassDays}`);
 
   // Count attendance per cadet
@@ -76,16 +76,16 @@ async function getAllAttendance() {
   // Combine cadet info with attendance using total class days
   const result = cadets.map(cadet => {
     const att = attendanceMap[cadet.reg_no] || { present: 0 };
-    const percentage = totalClassDays > 0 
-      ? ((att.present / totalClassDays) * 100).toFixed(2) 
+    const percentage = totalClassDays > 0
+      ? ((att.present / totalClassDays) * 100).toFixed(2)
       : '0.00';
-    
+
     return {
       ...cadet,
       attendance: `${percentage}%`,
-      total_days: totalClassDays,        // Total possible class days
-      present_days: att.present,         // Days this cadet attended
-      absent_days: totalClassDays - att.present  // Days missed
+      total_days: totalClassDays,
+      present_days: att.present,
+      absent_days: totalClassDays - att.present
     };
   });
 
