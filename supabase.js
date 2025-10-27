@@ -114,6 +114,39 @@ async function markAttendance(regNo, date, symbol = "P") {
   return `Marked ${regNo} ${symbol === 'P' ? 'present' : 'absent'} for ${date}`;
 }
 
+// Get list of cadets absent on a given date filtered by year_in_ncc
+async function getAbsentCadetsByDate(year, date) {
+  // Fetch all cadets for the given year
+  const { data: allCadets, error: cadetsError } = await supabase
+    .from("cadets")
+    .select("reg_no, name, course, sem, school")
+    .eq("year_in_ncc", year);
+
+  if (cadetsError) {
+    console.error('Error fetching cadets:', cadetsError);
+    return { data: null, error: cadetsError };
+  }
+
+  // Fetch all present cadets on the date
+  const { data: presentRecords, error: presentError } = await supabase
+    .from("attendance_records")
+    .select("reg_no")
+    .eq("date", date)
+    .eq("status", "P");
+
+  if (presentError) {
+    console.error('Error fetching present attendance:', presentError);
+    return { data: null, error: presentError };
+  }
+
+  const presentRegNos = new Set(presentRecords.map(r => r.reg_no));
+
+  // Filter cadets to only those not present on that date
+  const absentCadets = allCadets.filter(cadet => !presentRegNos.has(cadet.reg_no));
+
+  return { data: absentCadets, error: null };
+}
+
 // Get cadet profile WITH calculated attendance percentage
 async function getCadetProfileWithAttendance(regNo) {
   console.log('[Supabase] getCadetProfileWithAttendance called with regNo:', regNo, typeof regNo);
@@ -191,5 +224,6 @@ module.exports = {
   getAllAttendance,
   markAttendance,
   getCadetAttendanceHistory,
+  getAbsentCadetsByDate,
   supabase,
 };
