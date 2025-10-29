@@ -1,0 +1,173 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap');
+
+body {
+  background: #f5f7fa;
+  font-family: 'Poppins', sans-serif;
+  color: #1f2937;
+  margin: 0;
+  min-height: 100vh;
+}
+
+/* Header with logos and title centered */
+.header {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  max-width: 1200px;
+  margin: 24px auto 10px auto;
+  padding: 0 0.5rem;
+  gap: 30px;
+}
+.header img {
+  height: 144px;
+  width: auto;
+  display: block;
+}
+.header-title {
+  flex: 1;
+  text-align: center;
+}
+.header-title h1 {
+  margin: 0 0 8px 0;
+  font-size: 2.2rem;
+  color: #244668;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+.header-title h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  color: #e53935;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+/* Buttons container */
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: stretch;
+  justify-content: center;
+  max-width: 1250px;
+  margin: 16px auto 18px auto;
+  padding: 0 1rem;
+}
+
+.button-row .btn, 
+.button-row form, 
+.button-row form button, 
+.button-row form input,
+.button-row form select {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  text-decoration: none;
+  padding: 10px 14px;
+  font-weight: 600;
+  font-size: 1rem;
+  cursor: pointer;
+  border: 1px solid #ddd;
+}
+
+.button-row form button, 
+.button-row .btn {
+  background-color: #2563eb;
+  color: white;
+  border: none;
+  font-weight: 700;
+}
+
+.button-row .btn.logout {
+  background-color: #e53935;
+  text-decoration: none;
+}
+
+.button-row .btn.defaulter {
+  background: #e53935;
+  text-decoration: none;
+}
+
+/* Content container */
+.content-container {
+  max-width: 1250px;
+  margin: 20px auto;
+  padding: 0 1rem;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 14px rgba(44,62,80,0.07);
+}
+
+/* Filters form */
+.filters-form {
+  margin-bottom: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 36px;
+  justify-content: center;
+  align-items: center;
+}
+.filters-form label {
+  font-weight: 600;
+  margin-right: 10px;
+}
+.filters-form select {
+  border-radius: 6px;
+  padding: 10px 14px;
+  border: 1px solid #ccc;
+  font-size: 1rem;
+  cursor: pointer;
+  margin-right: 12px;
+}
+
+/* Table styling */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 18px;
+}
+table th, table td {
+  border: 1px solid #77b4e6ff;
+  padding: 8px 12px;
+  text-align: center;
+  color: #1f2937;
+}
+table th {
+  background-color: #d0e4ff;
+  font-weight: 700;
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+  .header {
+    flex-direction: column;
+    gap: 18px;
+  }
+  .button-row, .content-container {
+    max-width: 98vw;
+  }
+  .header img {
+    height: 90px;
+  }
+}
+@media (max-width: 600px) {
+  .header img {
+    height: 62px;
+  }
+  .header-title h1 {
+    font-size: 1.2rem;
+  }
+  .header-title h2 {
+    font-size: 0.98rem;
+  }
+  .content-container {
+    padding: 0.5rem;
+  }
+  .button-row form input,
+  .button-row form select,
+  .button-row form button {
+    font-size: 0.93rem;
+    padding: 10px 14px;
+  }
+}
