@@ -96,6 +96,53 @@ async function getAllAttendance(yearFilter = "", schoolFilter = "") {
   return { data: result, error: null };
 }
 
+async function getDefaulters(yearFilter = "") {
+  // Get all cadets, optionally filter by year
+  let cadetQuery = supabase.from("cadets").select("*");
+  if (yearFilter) cadetQuery = cadetQuery.eq("year_in_ncc", yearFilter);
+  const { data: cadets, error: cadetsError } = await cadetQuery;
+  if (cadetsError) return { data: null, error: cadetsError };
+
+  // Get all attendance records
+  const { data: records, error: recordsError } = await supabase
+    .from("attendance_records")
+    .select("*");
+  if (recordsError) return { data: null, error: recordsError };
+
+  // Calculate unique dates attended
+  const uniqueDates = [...new Set(records.map(r => r.date))];
+  const totalClassDays = uniqueDates.length;
+
+  // Attendance map
+  const attendanceMap = {};
+  records.forEach(record => {
+    if (!attendanceMap[record.reg_no]) {
+      attendanceMap[record.reg_no] = { present: 0 };
+    }
+    if (record.status === 'P') {
+      attendanceMap[record.reg_no].present++;
+    }
+  });
+
+  // Defaulters: less than 75%
+  const defaulters = cadets.filter(cadet => {
+    const att = attendanceMap[cadet.reg_no] || { present: 0 };
+    return totalClassDays > 0 && att.present / totalClassDays < 0.8;
+  }).map(cadet => {
+    const att = attendanceMap[cadet.reg_no] || { present: 0 };
+    return {
+      ...cadet,
+      present_days: att.present,
+      total_days: totalClassDays,
+      attendance: totalClassDays > 0
+        ? ((att.present / totalClassDays) * 100).toFixed(2)
+        : '0.00'
+    };
+  });
+
+  return { data: defaulters, error: null };
+}
+
 // Mark attendance for a cadet on given date
 async function markAttendance(regNo, date, symbol = "P") {
   console.log('[Supabase] markAttendance called:', regNo, date, symbol);
@@ -228,5 +275,6 @@ module.exports = {
   markAttendance,
   getCadetAttendanceHistory,
   getAbsentCadetsByDate,
+  getDefaulters,
   supabase,
 };

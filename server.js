@@ -13,6 +13,7 @@ const {
   getAllAttendance,
   markAttendance,
   getAbsentCadetsByDate,
+  getDefaulters,
   supabase
 } = require("./supabase");
 
@@ -64,6 +65,8 @@ app.post("/cadet-login", async (req, res) => {
   const qrPayload = JSON.stringify({ regNo, name: cadetDetails.name });
   const qrDataUrl = await QRCode.toDataURL(qrPayload);
 
+  const isDefaulter = cadetDetails.attendance && parseFloat(cadetDetails.attendance) < 75;
+
   res.send(`
     <!doctype html>
     <html>
@@ -83,6 +86,9 @@ app.post("/cadet-login", async (req, res) => {
         <p><strong>Year in NCC:</strong> ${cadetDetails.year_in_ncc}</p>
         <p><strong>School:</strong> ${cadetDetails.school}</p>
         <p><strong>Attendance:</strong> ${cadetDetails.attendance}</p>
+        <p style="color:${isDefaulter ? '#e53935' : '#222'};font-weight:600;">
+          Status: ${isDefaulter ? "Short Attendance (Less than 75%)" : "Attendance OK"}
+        </p>
         <p><strong>Present Days:</strong> ${cadetDetails.present_days} / ${cadetDetails.total_days}</p>
         <h2>Your Permanent QR Code</h2>
         <img src="${qrDataUrl}" alt="QR" style="max-width:260px;" />
@@ -178,17 +184,20 @@ app.get("/admin/dashboard", async (req, res) => {
           display: flex;
           justify-content: space-between;
           align-items: center;
-          max-width: 450px;
+          max-width: 900px;
           margin: 20px auto 10px auto;
           padding: 0 16px;
+          gap: 14px;
         }
         .header img {
-          height: 48px;
+          height: 72px;
         }
         .header h1 {
           font-weight: 600;
           color: #1f2937;
           margin: 0;
+          flex: 1;
+          text-align: center;
         }
 
         /* Button row */
@@ -266,8 +275,9 @@ app.get("/admin/dashboard", async (req, res) => {
     </head>
     <body>
       <div class="header">
-        <img src="/ncc_logo.png" alt="NCC Logo" />
-        <h1>Admin Dashboard</h1>
+        <img src="/ncc_logo.png" alt="NCC Logo" style="height:72px;" />
+        <h1>CT - NCC Attendance</h1>
+        <img src="/ct_university.png" alt="CT University" style="height:72px;" />
       </div>
 
       <div class="button-row">
@@ -289,6 +299,7 @@ app.get("/admin/dashboard", async (req, res) => {
           </select>
           <button type="submit">Download Absent Cadets Excel</button>
         </form>
+        <a href="/admin/defaulters" class="btn" style="background:#e53935;">Defaulter List</a>
 
         <a href="/admin-logout" class="btn logout">Logout</a>
       </div>
@@ -424,6 +435,88 @@ app.get("/export-absent-excel", async (req, res) => {
     if (err) console.error("Download error:", err);
     fs.unlink(filePath, () => {});
   });
+});
+
+app.get("/admin/defaulters", async (req, res) => {
+  if (!req.cookies || !req.cookies.admin) return res.redirect("/admin.html");
+  const yearFilter = req.query.year_in_ncc || "";
+  const { data: defaulters, error } = await getDefaulters(yearFilter);
+  if (error) return res.send("Failed to load defaulters list.");
+
+  // Table
+  let tableHTML = '<table border="1" cellspacing="0" cellpadding="6" style="width: 100%; border-collapse: collapse;">';
+  if (defaulters.length) {
+    const headers = Object.keys(defaulters[0]);
+    tableHTML += '<thead><tr>' + headers.map(h => `<th>${h}</th>`).join("") + '</tr></thead><tbody>';
+    defaulters.forEach(row => {
+      tableHTML += '<tr>' + headers.map(h => `<td>${row[h] || ""}</td>`).join("") + '</tr>';
+    });
+    tableHTML += '</tbody>';
+  } else {
+    tableHTML += '<tr><td colspan="10" style="text-align:center;">No defaulters found.</td></tr>';
+  }
+  tableHTML += '</table>';
+
+  // Filters
+  const filterForm = `
+    <form method="get" action="/admin/defaulters" style="margin-bottom:14px;">
+      <label>Year in NCC:
+        <select name="year_in_ncc" onchange="this.form.submit()">
+          <option value="" ${yearFilter === "" ? "selected" : ""}>All Years</option>
+          <option value="1st" ${yearFilter === "1st" ? "selected" : ""}>1st Year</option>
+          <option value="2nd" ${yearFilter === "2nd" ? "selected" : ""}>2nd Year</option>
+          <option value="3rd" ${yearFilter === "3rd" ? "selected" : ""}>3rd Year</option>
+        </select>
+      </label>
+    </form>`;
+
+  res.send(`
+    <!doctype html>
+    <html>
+    <head>
+      <title>Defaulter List</title>
+      <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet" />
+      <link rel="stylesheet" href="/style.css" />
+      <style>
+        /* Header with logo and title side by side */
+        .header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          max-width: 900px;
+          margin: 20px auto 10px auto;
+          padding: 0 16px;
+          gap: 14px;
+        }
+        .header img {
+          height: 72px;
+        }
+        .header h1 {
+          font-weight: 600;
+          color: #1f2937;
+          margin: 0;
+          flex: 1;
+          text-align: center;
+        }
+      </style>
+    </head>
+    <body>
+      <div class="header">
+        <img src="/ncc_logo.png" alt="NCC Logo" style="height:72px;" />
+        <h1>CT - NCC Attendance</h1>
+        <img src="/ct_university.png" alt="CT University" style="height:72px;" />
+      </div>
+      <h2 style="text-align:center; margin-top:0; margin-bottom:24px; font-size:2rem; color:#e53935; font-weight:700;">Defaulters List</h2>
+      <div class="content-container">
+        <div style="text-align:center; margin-bottom:10px;">
+          <a href="/admin/dashboard" class="btn">Back to Dashboard</a>
+        </div>
+        ${filterForm}
+        ${tableHTML}
+      </div>
+    </body>
+    </html>
+  `);
 });
 
 app.get("/download", async (req, res) => {
