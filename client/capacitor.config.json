@@ -1,0 +1,9 @@
+{
+  "appId": "com.devfusion.ctncc",
+  "appName": "CT NCC",
+  "webDir": "dist",
+  "server": {
+    "url": "https://ctncc.onrender.com/",
+    "cleartext": false
+  }
+}
