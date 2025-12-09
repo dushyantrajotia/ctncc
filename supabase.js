@@ -149,11 +149,15 @@ async function markAttendance(regNo, date, symbol = "P") {
   return `Marked ${regNo} ${symbol === 'P' ? 'present' : 'absent'} for ${date}`;
 }
 
-async function getAbsentCadetsByDate(year, date) {
-  const { data: allCadets, error: cadetsError } = await supabase
+async function getAbsentCadetsByDate(year, date, school = "") {
+  let cadetQuery = supabase
     .from("cadets")
-    .select("reg_no, name, course, sem, school")
-    .eq("year_in_ncc", year);
+    .select("reg_no, name, course, sem, school, year_in_ncc");
+
+  if (year) cadetQuery = cadetQuery.eq("year_in_ncc", year);
+  if (school) cadetQuery = cadetQuery.eq("school", school);
+
+  const { data: allCadets, error: cadetsError } = await cadetQuery;
 
   if (cadetsError) {
     console.error('Error fetching cadets:', cadetsError);
@@ -276,6 +280,53 @@ async function getCadetEvents(regNo) {
   return { data, error: null };
 }
 
+async function getDetained(yearFilter = "", schoolFilter = "") {
+  let cadetQuery = supabase.from("cadets").select("*");
+  if (yearFilter) cadetQuery = cadetQuery.eq("year_in_ncc", yearFilter);
+  if (schoolFilter) cadetQuery = cadetQuery.eq("school", schoolFilter);
+
+  const { data: cadets, error: cadetsError } = await cadetQuery;
+  if (cadetsError) return { data: null, error: cadetsError };
+
+  const { data: records, error: recordsError } = await supabase
+    .from("attendance_records")
+    .select("*");
+
+  if (recordsError) return { data: null, error: recordsError };
+
+  const uniqueDates = [...new Set(records.map(r => r.date))];
+  const totalClassDays = uniqueDates.length;
+
+  const attendanceMap = {};
+  records.forEach(record => {
+    if (!attendanceMap[record.reg_no]) {
+      attendanceMap[record.reg_no] = { present: 0 };
+    }
+    if (record.status === "P") {
+      attendanceMap[record.reg_no].present++;
+    }
+  });
+
+  const detained = cadets.filter(cadet => {
+    const att = attendanceMap[cadet.reg_no] || { present: 0 };
+    if (totalClassDays === 0) return false;
+    const ratio = att.present / totalClassDays;
+    return ratio < 0.75; // < 75%
+  }).map(cadet => {
+    const att = attendanceMap[cadet.reg_no] || { present: 0 };
+    return {
+      ...cadet,
+      present_days: att.present,
+      total_days: totalClassDays,
+      attendance: totalClassDays > 0
+        ? ((att.present / totalClassDays) * 100).toFixed(2)
+        : "0.00"
+    };
+  });
+
+  return { data: detained, error: null };
+}
+
 async function getAllEventAttendance() {
   const { data: events, error: eventsError } = await supabase
     .from('event_attendance')
@@ -336,4 +387,5 @@ module.exports = {
   recordEventAttendance,
   getCadetEvents,
   getAllEventAttendance,
+  getDetained,
 };

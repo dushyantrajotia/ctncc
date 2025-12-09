@@ -51,3 +51,12 @@ export async function fetchEventAttendance() {
   if (!res.ok) throw new Error('Failed to fetch event attendance');
   return res.json();
 }
+
+export async function fetchDetained(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  const res = await fetch(`/api/admin/detained?${query}`, {
+    credentials: 'include',
+  });
+  if (!res.ok) throw new Error('Failed to fetch detained cadets');
+  return res.json();
+}

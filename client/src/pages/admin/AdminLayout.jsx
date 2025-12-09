@@ -7,6 +7,9 @@ import AdminClassAttendance from './AdminClassAttendance.jsx';
 import AdminEventAttendance from './AdminEventAttendance.jsx';
 import AdminMarkClass from './AdminMarkClass.jsx';
 import AdminMarkEvent from './AdminMarkEvent.jsx';
+import AdminExportPresent from './AdminExportPresent.jsx';
+import AdminExportAbsent from './AdminExportAbsent.jsx';
+import AdminDetained from './AdminDetained.jsx';
 
 export default function AdminLayout() {
   const { role } = useAuth();
@@ -24,6 +27,9 @@ export default function AdminLayout() {
   else if (active === 'attendance-events') content = <AdminEventAttendance />;
   else if (active === 'mark-class') content = <AdminMarkClass />;
   else if (active === 'mark-events') content = <AdminMarkEvent />;
+  else if (active === 'export-present') content = <AdminExportPresent />;
+  else if (active === 'export-absent') content = <AdminExportAbsent />;
+  else if (active === 'detained') content = <AdminDetained />;
 
   return (
     <div className="main-layout">

@@ -52,6 +52,30 @@ export function AdminSidebar({ activeKey, onSelect }) {
         Event Attendance
       </div>
 
+      {/* NEW: export section */}
+      <div className="sidebar-subtitle">Export Attendance</div>
+      <div
+        className={`sidebar-link ${activeKey === 'export-present' ? 'active' : ''}`}
+        onClick={() => onSelect('export-present')}
+      >
+        Present Cadets
+      </div>
+      <div
+        className={`sidebar-link ${activeKey === 'export-absent' ? 'active' : ''}`}
+        onClick={() => onSelect('export-absent')}
+      >
+        Absent Cadets
+      </div>
+
+      {/* NEW: detained */}
+      <div className="sidebar-subtitle">Detained</div>
+      <div
+        className={`sidebar-link ${activeKey === 'detained' ? 'active' : ''}`}
+        onClick={() => onSelect('detained')}
+      >
+        &lt; 75% Attendance
+      </div>
+
       <div className="sidebar-subtitle">Session</div>
       <div className="sidebar-link logout" onClick={handleLogout}>
         Logout

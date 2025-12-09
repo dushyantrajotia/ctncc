@@ -18,6 +18,7 @@ const {
   recordEventAttendance,
   getCadetEvents,
   getAllEventAttendance,
+  getDetained,
 } = require("./supabase");
 
 const app = express();
@@ -107,6 +108,24 @@ app.get("/api/admin/event-attendance", async (req, res) => {
     res.json({ data });
   } catch (err) {
     console.error("API admin event attendance error:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+app.get("/api/admin/detained", async (req, res) => {
+  try {
+    if (!req.cookies || !req.cookies.admin) {
+      return res.status(403).json({ error: "Not authorized" });
+    }
+    const yearFilter = req.query.year_in_ncc || "";
+    const schoolFilter = req.query.school || "";
+
+    const { data, error } = await getDetained(yearFilter, schoolFilter);
+    if (error) return res.status(500).json({ error: error.message });
+
+    res.json({ data });
+  } catch (err) {
+    console.error("API admin detained error:", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -304,6 +323,9 @@ app.get("/export-excel", async (req, res) => {
   try {
     if (!req.cookies || !req.cookies.admin) return res.status(403).send("Not authorized");
     const date = req.query.date;
+    const yearFilter = req.query.year_in_ncc || "";
+    const schoolFilter = req.query.school || "";
+
     if (!date) return res.status(400).send("Date parameter required as 'date=YYYY-MM-DD'");
 
     const { data: presentRecords, error } = await supabase
@@ -319,20 +341,32 @@ app.get("/export-excel", async (req, res) => {
 
     const { data: cadets, error: cadetError } = await supabase
       .from("cadets")
-      .select("reg_no, name, course, sem, school")
+      .select("reg_no, name, course, sem, school, year_in_ncc")
       .in("reg_no", presentRegNos);
 
     if (cadetError) throw cadetError;
 
-    cadets.sort((a, b) => a.school.localeCompare(b.school));
+    // Apply filters
+    let filteredCadets = cadets;
+    if (yearFilter) {
+      filteredCadets = filteredCadets.filter(c => c.year_in_ncc === yearFilter);
+    }
+    if (schoolFilter) {
+      filteredCadets = filteredCadets.filter(c => c.school === schoolFilter);
+    }
 
-    const headers = ["Reg No", "Name", "Course", "Sem", "School"];
-    const rows = cadets.map(cadet => [
+    if (!filteredCadets.length) return res.status(404).send("No present cadets matching filters");
+
+    filteredCadets.sort((a, b) => a.school.localeCompare(b.school));
+
+    const headers = ["Reg No", "Name", "Course", "Sem", "School", "Year in NCC"];
+    const rows = filteredCadets.map(cadet => [
       cadet.reg_no,
       cadet.name,
       cadet.course,
       cadet.sem,
       cadet.school,
+      cadet.year_in_ncc,
     ]);
     const dataArray = [headers, ...rows];
 
@@ -345,7 +379,7 @@ app.get("/export-excel", async (req, res) => {
 
     res.download(filePath, `present_cadets_${date}.xlsx`, (err) => {
       if (err) console.error("Download error:", err);
-      fs.unlink(filePath, () => { });
+      fs.unlink(filePath, () => {});
     });
   } catch (err) {
     console.error("Export excel error:", err);
@@ -353,21 +387,23 @@ app.get("/export-excel", async (req, res) => {
   }
 });
 
+
 app.get("/export-absent-excel", async (req, res) => {
   try {
     if (!req.cookies || !req.cookies.admin) return res.status(403).send("Not authorized");
 
     const date = req.query.date;
     const year = req.query.year_in_ncc || "";
+    const school = req.query.school || "";
 
     if (!date) return res.status(400).send("Date query parameter required");
 
-    const { data: absentCadets, error } = await getAbsentCadetsByDate(year, date);
+    const { data: absentCadets, error } = await getAbsentCadetsByDate(year, date, school);
     if (error) throw error;
 
     if (!absentCadets || absentCadets.length === 0) return res.status(404).send("No absent cadets found");
 
-    const headers = ["Reg No", "Name", "Course", "Sem", "School"];
+    const headers = ["Reg No", "Name", "Course", "Sem", "School", "Year in NCC"];
 
     absentCadets.sort((a, b) => a.school.localeCompare(b.school));
 
@@ -377,6 +413,7 @@ app.get("/export-absent-excel", async (req, res) => {
       cadet.course,
       cadet.sem,
       cadet.school,
+      cadet.year_in_ncc,
     ]);
 
     const dataArray = [headers, ...rows];
