@@ -1,4 +1,3 @@
-/* Global resets & body */
 body, html {
   margin: 0; padding: 0; height: 100vh;
   font-family: 'Poppins', sans-serif;
@@ -6,7 +5,6 @@ body, html {
   color: #1f2937;
 }
 
-/* Login and Scan container: side-by-side flex */
 .login-container, .scan-container {
   display: flex;
   max-width: 900px;
@@ -18,7 +16,6 @@ body, html {
   overflow: hidden;
 }
 
-/* Left panel with logo */
 .login-left, .left-panel {
   flex: 1;
   display: flex;
@@ -33,14 +30,12 @@ body, html {
   height: auto;
 }
 
-/* Right panel with forms and content */
 .login-right, .right-panel {
   flex: 2;
   padding: 40px 30px;
   box-sizing: border-box;
 }
 
-/* Page titles */
 .login-title {
   font-weight: 600;
   font-size: 28px;
@@ -49,7 +44,6 @@ body, html {
   color: #1f2937;
 }
 
-/* Forms */
 .login-form {
   width: 100%;
   max-width: 320px;
@@ -81,7 +75,6 @@ body, html {
   cursor: pointer;
 }
 
-/* Button alternative */
 .btn, .btn-alt {
   display: inline-block;
   padding: 10px 16px;
@@ -99,7 +92,6 @@ body, html {
   background: #374151;
 }
 
-/* Divider */
 .divider {
   text-align: center;
   margin: 18px 0;
@@ -112,20 +104,17 @@ body, html {
   top: -12px;
 }
 
-/* Alternative login */
 .login-alt {
   text-align: center;
   margin-top: 10px;
 }
 
-/* Scan page controls */
-/* Controls row stays above scanner */
 .controls {
   display: flex;
   justify-content: center;
   gap: 10px;
   flex-wrap: wrap;
-  margin-bottom: 12px; /* Give space below controls */
+  margin-bottom: 12px;
   z-index: 10;
   position: relative;
 }
@@ -155,9 +144,9 @@ body, html {
 }
 
 #reader {
-  width: 100% !important;            /* Full width responsive */
-  max-width: 360px;                  /* Suitable for mobile screens */
-  height: 360px !important;          /* Square box */
+  width: 100% !important;
+  max-width: 360px;
+  height: 360px !important;
   margin: 12px auto 20px auto;
   border-radius: 12px;
   box-shadow: 0 0 8px rgba(0,0,0,0.15);
@@ -165,17 +154,15 @@ body, html {
   display: flex !important;
   align-items: center;
   justify-content: center;
-  overflow: hidden !important;      /* Prevent overflow */
+  overflow: hidden !important;
 }
 
-/* Make the video/canvas inside fill the container fully */
 #reader > video, #reader > canvas {
   width: 100% !important;
   height: 100% !important;
   object-fit: cover !important;
 }
 
-/* Status & log */
 #status {
   text-align: center;
   font-weight: 600;
@@ -197,7 +184,6 @@ body, html {
   text-align: left;
 }
 
-/* Responsive stacking on smaller screens */
 @media (max-width: 768px) {
   .login-container, .scan-container {
     flex-direction: column;

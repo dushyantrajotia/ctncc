@@ -21,6 +21,16 @@
       </p>
 
       <div class="controls">
+        <select id="modeSelect" aria-label="Select mode">
+          <option value="daily">Daily Attendance</option>
+          <option value="event">Event Attendance</option>
+        </select>
+        <input
+          id="eventNameInput"
+          type="text"
+          placeholder="Event name (e.g. Republic Day)"
+          style="display:none; max-width: 220px;"
+        />
         <select id="cameraSelect" aria-label="Select camera"></select>
         <button id="startBtn" class="btn">Start Scanner</button>
         <button id="stopBtn" class="btn stop-btn">Stop</button>
@@ -46,6 +56,7 @@
     const requestPermissionBtn = document.getElementById('requestPermissionBtn');
     let html5QrCode = null;
     let currentCameraId = null;
+    let currentMode = 'daily';
 
     function log(...args) {
       console.log(...args);
@@ -151,35 +162,64 @@
         return;
       }
 
-      fetch('/mark-attendance', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ regNo })
-      })
-      .then(r => r.json().catch(() => ({ success:false, message:'Invalid server response' })))
-      .then(json => {
-        if (json.success) {
-          setStatus('✅ ' + json.message);
-          log('Attendance marked', json);
-        } else {
-          setStatus('❌ Error: ' + (json.message || json.error));
-          log('Mark attendance failed', json);
+      // If we're in event mode, we also need an event name
+      if (currentMode === 'event') {
+        const eventName = (eventNameInput.value || '').trim();
+        if (!eventName) {
+          setStatus('Please enter an event name before scanning.');
+          return;
         }
-      })
-      .catch(err => {
-        setStatus('Network/server error: ' + err.message);
-        log('fetch error', err);
-      });
+
+        fetch('/mark-event-attendance', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ regNo, eventName })
+        })
+          .then(r => r.json().catch(() => ({ success: false, message: 'Invalid server response' })))
+          .then(json => {
+            if (json.success) {
+              setStatus('✅ ' + json.message);
+              log('Event attendance marked', json);
+            } else {
+              setStatus('❌ Error: ' + (json.message || json.error));
+              log('Mark event attendance failed', json);
+            }
+          })
+          .catch(err => {
+            setStatus('Network/server error: ' + err.message);
+            log('fetch error', err);
+          });
+
+      } else {
+        fetch('/mark-attendance', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ regNo })
+        })
+          .then(r => r.json().catch(() => ({ success:false, message:'Invalid server response' })))
+          .then(json => {
+            if (json.success) {
+              setStatus('✅ ' + json.message);
+              log('Attendance marked', json);
+            } else {
+              setStatus('❌ Error: ' + (json.message || json.error));
+              log('Mark attendance failed', json);
+            }
+          })
+          .catch(err => {
+            setStatus('Network/server error: ' + err.message);
+            log('fetch error', err);
+          });
+      }
     }
 
-    // Button actions
     startBtn.addEventListener('click', startScanner);
     stopBtn.addEventListener('click', stopScanner);
     requestPermissionBtn.addEventListener('click', requestCameraPermission);
     cameraSelect.addEventListener('change', () => { currentCameraId = cameraSelect.value; });
 
-    // Auto init
     if (window.isSecureContext) {
       populateCameraList();
     } else {

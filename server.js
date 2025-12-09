@@ -15,6 +15,9 @@ const {
   getAbsentCadetsByDate,
   getDefaulters,
   supabase,
+  recordEventAttendance,
+  getCadetEvents,
+  getAllEventAttendance,
 } = require("./supabase");
 
 const app = express();
@@ -32,6 +35,111 @@ app.use(express.static(path.join(__dirname, "public")));
 app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "public", "cadet.html"));
 });
+
+// ---------- API: Cadet login (JSON) ----------
+app.post("/api/cadet/login", async (req, res) => {
+  try {
+    const { regNo, password } = req.body;
+    const { data: userCred, error: credError } = await getCadetCredentials(regNo);
+    if (credError || !userCred) return res.status(401).json({ error: "Invalid user" });
+
+    const validPassword = await bcrypt.compare(password, userCred.passwordhash);
+    if (!validPassword) return res.status(401).json({ error: "Invalid password" });
+
+    const { data: cadetDetails, error: cdError } = await getCadetProfileWithAttendance(regNo);
+    if (cdError || !cadetDetails) return res.status(404).json({ error: "Cadet profile not found" });
+
+    const qrPayload = JSON.stringify({ regNo, name: cadetDetails.name });
+    const qrDataUrl = await QRCode.toDataURL(qrPayload);
+
+    const isDefaulter = cadetDetails.attendance && parseFloat(cadetDetails.attendance) < 75;
+
+    const { data: cadetEvents } = await getCadetEvents(regNo);
+
+    res.json({
+      success: true,
+      cadet: {
+        ...cadetDetails,
+        isDefaulter,
+        events: cadetEvents || [],
+      },
+      qrDataUrl,
+    });
+  } catch (err) {
+    console.error("API cadet login error:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ---------- API: Admin login (JSON) ----------
+app.post("/api/admin/login", (req, res) => {
+  const { username, password } = req.body;
+  if (username === ADMIN_USER && password === ADMIN_PASS) {
+    res.cookie("admin", "1", { httpOnly: true });
+    return res.json({ success: true });
+  }
+  return res.status(401).json({ success: false, error: "Invalid admin credentials" });
+});
+
+// ---------- API: admin logout ----------
+app.post("/api/admin/logout", (req, res) => {
+  res.clearCookie("admin");
+  res.json({ success: true });
+});
+
+// ---------- API: class attendance (JSON) ----------
+app.get("/api/admin/attendance", async (req, res) => {
+  try {
+    if (!req.cookies || !req.cookies.admin) {
+      return res.status(403).json({ error: "Not authorized" });
+    }
+    const { year_in_ncc = "", school = "" } = req.query;
+    const { data, error } = await getAllAttendance(year_in_ncc, school);
+    if (error) return res.status(500).json({ error: error.message });
+    res.json({ data });
+  } catch (err) {
+    console.error("API admin attendance error:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ---------- API: event attendance summary ----------
+app.get("/api/admin/event-attendance", async (req, res) => {
+  try {
+    if (!req.cookies || !req.cookies.admin) {
+      return res.status(403).json({ error: "Not authorized" });
+    }
+
+    const { data, error } = await getAllEventAttendance();
+    if (error) return res.status(500).json({ error: error.message });
+
+    res.json({ data });
+  } catch (err) {
+    console.error("API admin event attendance error:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+app.post('/mark-event-attendance', async (req, res) => {
+  if (!req.cookies || !req.cookies.admin) {
+    return res.status(403).json({ success: false, message: 'Not authorized' });
+  }
+  const { regNo, eventName, date } = req.body;
+
+  if (!regNo || !eventName) {
+    return res.status(400).json({ success: false, message: 'regNo and eventName are required' });
+  }
+
+  try {
+    const eventDate = date || new Date().toISOString().split('T')[0];
+    const msg = await recordEventAttendance(regNo, eventName.trim(), eventDate);
+    res.json({ success: true, message: msg });
+  } catch (error) {
+    console.error("Mark event attendance error:", error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 
 app.post("/cadet-login", async (req, res) => {
   try {

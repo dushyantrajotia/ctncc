@@ -267,6 +267,92 @@ async function getCadetAttendanceHistory(regNo) {
   return { data, error };
 }
 
+async function recordEventAttendance(regNo, eventName, date) {
+  console.log('[Supabase] recordEventAttendance:', regNo, eventName, date);
+
+  const payload = {
+    reg_no: String(regNo),
+    event_name: eventName,
+    date,
+  };
+
+  // create unique constraint on reg_no,event_name,date in Supabase for upsert
+  const { data, error } = await supabase
+    .from('event_attendance')
+    .upsert(payload, { onConflict: 'reg_no,event_name,date' });
+
+  if (error) {
+    console.error('[Supabase] recordEventAttendance error:', error);
+    throw new Error(error.message);
+  }
+
+  return `Registered ${regNo} for event "${eventName}" on ${date}`;
+}
+
+// NEW: get events for a cadet
+async function getCadetEvents(regNo) {
+  const { data, error } = await supabase
+    .from('event_attendance')
+    .select('event_name, date')
+    .eq('reg_no', String(regNo))
+    .order('date', { ascending: true });
+
+  if (error) {
+    console.error('[Supabase] getCadetEvents error:', error);
+    return { data: [], error };
+  }
+
+  return { data, error: null };
+}
+
+async function getAllEventAttendance() {
+  // fetch all event rows
+  const { data: events, error: eventsError } = await supabase
+    .from('event_attendance')
+    .select('*')
+    .order('date', { ascending: true });
+
+  if (eventsError) {
+    console.error('[Supabase] getAllEventAttendance events error:', eventsError);
+    return { data: null, error: eventsError };
+  }
+
+  if (!events || events.length === 0) {
+    return { data: [], error: null };
+  }
+
+  const regNos = [...new Set(events.map(e => e.reg_no))];
+
+  const { data: cadets, error: cadetsError } = await supabase
+    .from('cadets')
+    .select('reg_no, name, course, sem, year_in_ncc, school')
+    .in('reg_no', regNos);
+
+  if (cadetsError) {
+    console.error('[Supabase] getAllEventAttendance cadets error:', cadetsError);
+    return { data: null, error: cadetsError };
+  }
+
+  const cadetMap = new Map();
+  cadets.forEach(c => cadetMap.set(String(c.reg_no), c));
+
+  const result = events.map(ev => {
+    const cadet = cadetMap.get(String(ev.reg_no)) || {};
+    return {
+      reg_no: ev.reg_no,
+      event_name: ev.event_name,
+      date: ev.date,
+      name: cadet.name || '',
+      course: cadet.course || '',
+      sem: cadet.sem || '',
+      year_in_ncc: cadet.year_in_ncc || '',
+      school: cadet.school || ''
+    };
+  });
+
+  return { data: result, error: null };
+}
+
 module.exports = {
   getCadetCredentials,
   getCadetProfile,
@@ -277,4 +363,7 @@ module.exports = {
   getAbsentCadetsByDate,
   getDefaulters,
   supabase,
+  recordEventAttendance,
+  getCadetEvents,
+  getAllEventAttendance,
 };
