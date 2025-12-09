@@ -4,7 +4,7 @@ import { cadetLogin, adminLogin } from '../api/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export default function LoginPage() {
-  const [mode, setMode] = useState('cadet'); // 'cadet' | 'admin'
+  const [mode, setMode] = useState('cadet');
   const [regNo, setRegNo] = useState('');
   const [cadetPassword, setCadetPassword] = useState('');
   const [adminUser, setAdminUser] = useState('');

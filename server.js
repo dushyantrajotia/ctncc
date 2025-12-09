@@ -30,13 +30,8 @@ const MARK_SYMBOL = "P";
 app.use(bodyParser.urlencoded({ extended: true }));
 app.use(bodyParser.json());
 app.use(cookieParser());
-app.use(express.static(path.join(__dirname, "public")));
+app.use(express.static(path.join(__dirname, "client", "dist")));
 
-app.get("/", (req, res) => {
-  res.sendFile(path.join(__dirname, "public", "cadet.html"));
-});
-
-// ---------- API: Cadet login (JSON) ----------
 app.post("/api/cadet/login", async (req, res) => {
   try {
     const { regNo, password } = req.body;
@@ -71,7 +66,6 @@ app.post("/api/cadet/login", async (req, res) => {
   }
 });
 
-// ---------- API: Admin login (JSON) ----------
 app.post("/api/admin/login", (req, res) => {
   const { username, password } = req.body;
   if (username === ADMIN_USER && password === ADMIN_PASS) {
@@ -81,13 +75,11 @@ app.post("/api/admin/login", (req, res) => {
   return res.status(401).json({ success: false, error: "Invalid admin credentials" });
 });
 
-// ---------- API: admin logout ----------
 app.post("/api/admin/logout", (req, res) => {
   res.clearCookie("admin");
   res.json({ success: true });
 });
 
-// ---------- API: class attendance (JSON) ----------
 app.get("/api/admin/attendance", async (req, res) => {
   try {
     if (!req.cookies || !req.cookies.admin) {
@@ -103,7 +95,6 @@ app.get("/api/admin/attendance", async (req, res) => {
   }
 });
 
-// ---------- API: event attendance summary ----------
 app.get("/api/admin/event-attendance", async (req, res) => {
   try {
     if (!req.cookies || !req.cookies.admin) {
@@ -549,6 +540,10 @@ app.get("/attendance", async (req, res) => {
     console.error("Failed to fetch attendance JSON:", err);
     res.status(500).json({ error: "Failed to fetch attendance" });
   }
+});
+
+app.get("*", (req, res) => {
+  res.sendFile(path.join(__dirname, "client", "dist", "index.html"));
 });
 
 app.listen(PORT, () => console.log(`Server running on ${PORT}`));

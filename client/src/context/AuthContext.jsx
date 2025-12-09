@@ -3,8 +3,8 @@ import React, { createContext, useContext, useState } from 'react';
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [role, setRole] = useState(null); // 'admin' | 'cadet' | null
-  const [cadetData, setCadetData] = useState(null); // cadet profile + events + qr
+  const [role, setRole] = useState(null);
+  const [cadetData, setCadetData] = useState(null);
   const [qrDataUrl, setQrDataUrl] = useState(null);
 
   const loginCadet = (cadet, qrUrl) => {

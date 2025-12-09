@@ -13,7 +13,6 @@ export default function QrScanner({ mode = 'class', onStatus }) {
   };
 
   useEffect(() => {
-    // populate cameras
     async function populateCameras() {
       try {
         const devices = await navigator.mediaDevices.enumerateDevices();
@@ -82,7 +81,6 @@ export default function QrScanner({ mode = 'class', onStatus }) {
       const obj = JSON.parse(decodedText);
       regNo = obj.regNo || obj.RegNo || obj.regno || regNo;
     } catch (e) {
-      // ignore parse error
     }
 
     if (!regNo) {
@@ -112,7 +110,6 @@ export default function QrScanner({ mode = 'class', onStatus }) {
         })
         .catch(err => setStatus('Network error: ' + err.message));
     } else {
-      // class attendance
       fetch('/mark-attendance', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

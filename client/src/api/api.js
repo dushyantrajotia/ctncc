@@ -17,7 +17,7 @@ export async function adminLogin(username, password) {
   const res = await fetch('/api/admin/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    credentials: 'include', // important for cookie
+    credentials: 'include',
     body: JSON.stringify({ username, password }),
   });
 
