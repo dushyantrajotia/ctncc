@@ -209,3 +209,66 @@ a {
     display: none;
   }
 }
+
+/* Logos + header for login and dashboards */
+
+.login-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.login-header img {
+  height: 56px;
+  width: auto;
+}
+
+.login-header-title {
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Dashboard header */
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.page-header img {
+  height: 64px;
+  width: auto;
+}
+
+.page-header-title {
+  text-align: center;
+}
+
+.page-header-title h1 {
+  margin: 0;
+  font-size: 1.2rem;
+  color: #1f2937;
+}
+
+.page-header-title p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #6b7280;
+}
+
+/* Sidebar logout (red) */
+
+.sidebar-link.logout {
+  color: #fca5a5;
+}
+
+.sidebar-link.logout:hover {
+  background: #7f1d1d;
+  color: white;
+}

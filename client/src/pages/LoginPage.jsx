@@ -47,10 +47,19 @@ export default function LoginPage() {
 
   return (
     <div className="login-wrapper">
-      <div className="login-card">
-        <div className="login-title">CT NCC Portal</div>
+        <div className="login-card">
+        {/* NEW: logos on top */}
+        <div className="login-header">
+            <img src="/ncc_logo.png" alt="NCC" />
+            <div className="login-header-title">
+            CT UNIVERSITY<br />
+            <span style={{ fontSize: '0.85rem', color: '#6b7280' }}>NCC Attendance Portal</span>
+            </div>
+            <img src="/ct_university.png" alt="CT University" />
+        </div>
+
         <div style={{ textAlign: 'center', fontSize: '0.9rem', color: '#6b7280' }}>
-          Login as Cadet or Admin
+            Login as Cadet or Admin
         </div>
 
         <div className="login-toggle">

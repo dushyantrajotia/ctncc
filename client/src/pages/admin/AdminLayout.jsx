@@ -28,7 +28,18 @@ export default function AdminLayout() {
   return (
     <div className="main-layout">
       <AdminSidebar activeKey={active} onSelect={setActive} />
-      <div className="content">{content}</div>
+      <div className="content">
+        <div className="page-header">
+          <img src="/ncc_logo.png" alt="NCC" />
+          <div className="page-header-title">
+            <h1>CT UNIVERSITY - NCC</h1>
+            <p>Admin Panel</p>
+          </div>
+          <img src="/ct_university.png" alt="CT University" />
+        </div>
+
+        {content}
+      </div>
     </div>
   );
 }

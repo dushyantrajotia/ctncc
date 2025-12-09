@@ -4,7 +4,7 @@ import { Tabs } from '../../components/Tabs.jsx';
 import { useNavigate } from 'react-router-dom';
 
 export default function CadetDashboard() {
-  const { cadetData, qrDataUrl, role } = useAuth();
+  const { cadetData, qrDataUrl, role, logout } = useAuth();
   const [tab, setTab] = useState('details');
   const navigate = useNavigate();
 
@@ -15,6 +15,11 @@ export default function CadetDashboard() {
 
   const attendanceValue = cadetData.attendance || '0%';
 
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
   return (
     <div className="main-layout">
       <div className="sidebar">
@@ -22,8 +27,20 @@ export default function CadetDashboard() {
         <div className="sidebar-link active">
           Dashboard
         </div>
+        <div className="sidebar-subtitle">Session</div>
+        <div className="sidebar-link logout" onClick={handleLogout}>
+          Logout
+        </div>
       </div>
       <div className="content">
+        <div className="page-header">
+          <img src="/ncc_logo.png" alt="NCC" />
+          <div className="page-header-title">
+            <h1>CT UNIVERSITY - NCC</h1>
+            <p>Cadet Dashboard</p>
+          </div>
+          <img src="/ct_university.png" alt="CT University" />
+        </div>
         <div className="card">
           <h2 style={{ marginTop: 0, marginBottom: 8 }}>
             Welcome, {cadetData.name}

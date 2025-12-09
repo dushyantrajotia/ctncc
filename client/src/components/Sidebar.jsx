@@ -53,7 +53,7 @@ export function AdminSidebar({ activeKey, onSelect }) {
       </div>
 
       <div className="sidebar-subtitle">Session</div>
-      <div className="sidebar-link" onClick={handleLogout}>
+      <div className="sidebar-link logout" onClick={handleLogout}>
         Logout
       </div>
     </div>
