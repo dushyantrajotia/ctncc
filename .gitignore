@@ -1,0 +1,11 @@
+node_modules/
+credentials.json
+.env
+.env.*
+*.csv
+*.xlsx
+archives/
+coordinator_credentials_list.csv
+cadet_credentials.csv
+cadet_credentials_list.csv
+scripts/generate_cadet_credentials.js

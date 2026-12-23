@@ -1,0 +1,20 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.devfusion.ctncc.app-mergeDebugResources-25:/values-watch-v20/values-watch-v20.xml",
+            "map": [
+                {
+                    "source": "C:\\Users\\sergeant\\.gradle\\caches\\9.0.0\\transforms\\fedda2ba043b4c135c6e1e0db0d7d42b\\transformed\\appcompat-1.7.0\\res\\values-watch-v20\\values-watch-v20.xml",
+                    "from": {
+                        "startLines": "2,5,8",
+                        "startColumns": "4,4,4",
+                        "startOffsets": "55,214,385",
+                        "endLines": "4,7,10",
+                        "endColumns": "12,12,12",
+                        "endOffsets": "209,380,553"
+                    }
+                }
+            ]
+        }
+    ]
+}

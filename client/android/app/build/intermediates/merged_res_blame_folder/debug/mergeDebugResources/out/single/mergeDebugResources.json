@@ -1,0 +1,6 @@
+[
+    {
+        "merged": "com.devfusion.ctncc.app-debug-27:/xml_config.xml.flat",
+        "source": "com.devfusion.ctncc.app-main-29:/xml/config.xml"
+    }
+]
